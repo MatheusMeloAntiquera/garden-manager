@@ -15,7 +15,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.matheusantiquera.gardenmanager.R
-import com.matheusantiquera.gardenmanager.core.designsystem.GardenTheme
 
 /** Ícone e cores de um tipo de manutenção, como no canvas. Tipo desconhecido usa o calendário. */
 data class MaintenanceTypeVisual(@DrawableRes val icon: Int, val container: Color, val content: Color)
@@ -23,9 +22,7 @@ data class MaintenanceTypeVisual(@DrawableRes val icon: Int, val container: Colo
 @Composable
 fun maintenanceTypeVisual(typeName: String): MaintenanceTypeVisual {
     val scheme = MaterialTheme.colorScheme
-    val garden = GardenTheme.colors
     return when (typeName.lowercase()) {
-        "rega" -> MaintenanceTypeVisual(R.drawable.ic_water, garden.waterContainer, garden.water)
         "adubação" -> MaintenanceTypeVisual(R.drawable.ic_sprout, scheme.primaryContainer, scheme.primary)
         "poda" -> MaintenanceTypeVisual(R.drawable.ic_scissors, scheme.primaryContainer, scheme.primary)
         "replante" -> MaintenanceTypeVisual(R.drawable.ic_leaf, scheme.primaryContainer, scheme.primary)

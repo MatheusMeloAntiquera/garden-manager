@@ -14,14 +14,18 @@ Aplicativo Android desenvolvido em Kotlin com Jetpack Compose. O design das tela
 - Aba Plantas:
   - busca por apelido ou espécie, filtros por ambiente e "Arquivadas", com a lista carregada aos poucos ao rolar;
   - o card de um ambiente abre a aba já filtrada; o lápis do card abre a edição do ambiente;
-  - detalhe da planta com espécie, família, categoria, observações, próximas manutenções e histórico;
+  - detalhe da planta com espécie, família, categoria, observações, última rega, próximas manutenções e histórico;
   - criar, editar, arquivar (desativar), reativar e excluir plantas, com a espécie escolhida por busca no catálogo.
-- Detalhe da planta com os botões Registrar (manutenção feita) e Agendar; tocar num agendamento abre as ações dele (concluir, editar, excluir) e tocar numa execução do "Histórico" abre o detalhe do registro, com os botões Editar e Excluir. Planta arquivada não tem Registrar nem Agendar e fica só para leitura.
+- Detalhe da planta com a linha "Última rega" e o botão Regar, e os botões Registrar (manutenção feita) e Agendar; tocar num agendamento abre as ações dele (concluir, editar, excluir) e tocar numa execução do "Histórico" abre o detalhe do registro, com os botões Editar e Excluir. Planta arquivada mostra a última rega, mas não tem Regar, Registrar nem Agendar e fica só para leitura.
 - Aba Agenda:
   - abas Pendentes e Histórico, com a lista carregada aos poucos ao rolar;
   - só aparecem agendamentos e registros de plantas ativas (a API filtra com `plant_active=true`);
   - pendentes agrupadas em Atrasadas (com a quantidade), Esta semana e Mais tarde; o ✓ conclui abrindo o registro já preenchido com o tipo e as observações do agendamento;
   - agendar, registrar, editar e excluir manutenções, com aviso de "Salvando…" e mensagem de confirmação; o agendamento concluído sai dos pendentes e vira registro no histórico.
+- Aba Regas (a rega é um registro próprio, separado das manutenções, e não tem observações):
+  - aba Plantas: as plantas ativas com "Última rega há X dias" ou "Nunca regada", primeiro as nunca regadas e depois da rega mais antiga para a mais recente;
+  - o botão de regar registra a rega na hora, sem formulário, e mostra "Rega registrada" com "Desfazer", que exclui a rega criada;
+  - aba Histórico: as regas das plantas ativas, da mais recente para a mais antiga, carregadas aos poucos ao rolar; tocar numa rega abre a edição da data e da hora (que não podem estar no futuro) e o botão de excluir, com confirmação.
 
 ## Stack
 
@@ -39,7 +43,7 @@ app/src/main/java/com/matheusantiquera/gardenmanager/
 │   ├── di/             # módulos do Hilt
 │   └── ui/             # texto de tela (UiText) e máscara de data
 ├── data/auth/          # AuthApi/UserApi, DTOs e AuthRepository
-├── feature/            # uma pasta por funcionalidade (auth, environment, plant, maintenance, schedule, profile)
+├── feature/            # uma pasta por funcionalidade (auth, environment, plant, maintenance, schedule, watering, profile)
 └── navigation/         # rotas e grafos (autenticação x app logado)
 ```
 

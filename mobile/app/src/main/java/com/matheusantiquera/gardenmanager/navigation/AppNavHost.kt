@@ -58,6 +58,10 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.form.LogFormScreen
 import com.matheusantiquera.gardenmanager.feature.maintenance.form.ScheduleFormScreen
 import com.matheusantiquera.gardenmanager.feature.schedule.ScheduleScreen
 import com.matheusantiquera.gardenmanager.feature.profile.ProfileScreen
+import com.matheusantiquera.gardenmanager.feature.watering.WATERING_RESULT_KEY
+import com.matheusantiquera.gardenmanager.feature.watering.WateringResult
+import com.matheusantiquera.gardenmanager.feature.watering.WateringScreen
+import com.matheusantiquera.gardenmanager.feature.watering.form.WateringFormScreen
 
 /**
  * Raiz da navegação. O estado da sessão decide qual grafo aparece: ao entrar ou sair, o grafo
@@ -182,6 +186,13 @@ private fun MainNavHost() {
                     onLogClick = { entry.ifResumed { navController.navigate(LogDetailRoute(id = it.id)) } },
                 )
             }
+            composable<WateringRoute> { entry ->
+                WateringScreen(
+                    result = entry.enumResult<WateringResult>(WATERING_RESULT_KEY),
+                    onResultShown = { entry.clearResult(WATERING_RESULT_KEY) },
+                    onWateringClick = { entry.ifResumed { navController.navigate(WateringFormRoute(id = it.id)) } },
+                )
+            }
             composable<ProfileRoute> { ProfileScreen() }
 
             composable<ArchivedEnvironmentsRoute> { entry ->
@@ -240,6 +251,16 @@ private fun MainNavHost() {
                 LogFormScreen(
                     onClose = { entry.ifResumed { navController.popBackStack() } },
                     onDone = { result -> navController.finishMaintenanceForm(result) },
+                )
+            }
+            composable<WateringFormRoute> { entry ->
+                WateringFormScreen(
+                    onClose = { entry.ifResumed { navController.popBackStack() } },
+                    onDone = { result ->
+                        // Deixa o resultado para a aba Regas mostrar a mensagem.
+                        navController.previousBackStackEntry?.savedStateHandle?.set(WATERING_RESULT_KEY, result.name)
+                        navController.popBackStack()
+                    },
                 )
             }
             composable<PlantFormRoute> { entry ->

@@ -16,6 +16,7 @@
     <string name="nav_environments">Ambientes</string>
     <string name="nav_plants">Plantas</string>
     <string name="nav_schedule">Agenda</string>
+    <string name="nav_watering">Regas</string>
     <string name="nav_profile">Perfil</string>
 
     <!-- Login -->
@@ -316,7 +317,51 @@
     <string name="schedule_form_time">Hora</string>
     <string name="log_form_date">Data</string>
     <string name="log_form_time">Hora</string>
-    <string name="field_maintenance_notes_placeholder">Ex.: Meio litro de água</string>
+    <string name="field_maintenance_notes_placeholder">Ex.: Adubo líquido diluído</string>
     <string name="validation_maintenance_type_required">Escolha o tipo de manutenção.</string>
     <string name="validation_maintenance_performed_in_future">A data e a hora não podem estar no futuro.</string>
+
+    <!-- Regas -->
+    <string name="watering_title">Regas</string>
+    <string name="watering_tab_plants">Plantas</string>
+    <string name="watering_tab_history">Histórico</string>
+    <string name="watering_load_error">Não foi possível carregar as regas.</string>
+    <string name="watering_empty_plants_title">Nenhuma planta ativa</string>
+    <string name="watering_empty_plants_description">Cadastre uma planta na aba Plantas para registrar as regas dela aqui.</string>
+    <string name="watering_empty_history_title">Nenhuma rega registrada</string>
+    <string name="watering_empty_history_description">Toque no botão de regar de uma planta, na aba Plantas, para registrar a rega.</string>
+    <!-- Descrição do botão de regar, lida pelo leitor de tela. -->
+    <string name="watering_water_named">Regar %1$s</string>
+    <string name="watering_action_water">Regar</string>
+    <string name="watering_registered">Rega registrada</string>
+    <string name="watering_undo">Desfazer</string>
+    <string name="watering_updated">Rega atualizada</string>
+    <string name="watering_deleted">Rega excluída</string>
+    <!-- Última rega na lista da aba Regas. Ontem e hoje têm texto próprio. -->
+    <string name="watering_never">Nunca regada</string>
+    <string name="watering_last_today">Última rega hoje</string>
+    <string name="watering_last_yesterday">Última rega ontem</string>
+    <plurals name="watering_last_days">
+        <item quantity="one">Última rega há %d dia</item>
+        <item quantity="many">Última rega há %d dias</item>
+        <item quantity="other">Última rega há %d dias</item>
+    </plurals>
+    <!-- Última rega no detalhe da planta. -->
+    <string name="plant_watering_last_today">Última rega: hoje</string>
+    <string name="plant_watering_last_yesterday">Última rega: ontem</string>
+    <plurals name="plant_watering_last_days">
+        <item quantity="one">Última rega: há %d dia</item>
+        <item quantity="many">Última rega: há %d dias</item>
+        <item quantity="other">Última rega: há %d dias</item>
+    </plurals>
+
+    <!-- Edição de rega. O <b> vai escapado e é interpretado por AnnotatedString.fromHtml. -->
+    <string name="watering_form_title">Editar rega</string>
+    <string name="watering_form_load_error">Não foi possível carregar a rega.</string>
+    <string name="watering_form_date">Data</string>
+    <string name="watering_form_time">Hora</string>
+    <string name="watering_delete">Excluir rega</string>
+    <string name="watering_deleting">Excluindo…</string>
+    <string name="watering_delete_title">Excluir rega?</string>
+    <string name="watering_delete_message">A rega de &lt;b&gt;%1$s&lt;/b&gt; em %2$s será removida do histórico. Essa ação não pode ser desfeita.</string>
 </resources>

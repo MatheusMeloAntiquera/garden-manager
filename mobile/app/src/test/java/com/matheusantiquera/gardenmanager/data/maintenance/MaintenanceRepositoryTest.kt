@@ -26,10 +26,10 @@ class MaintenanceRepositoryTest {
 
     private val plantJson = """{"id":"p1","display_name":"Monstrinha"}"""
     private val scheduleJson =
-        """{"id":"m1","plant":$plantJson,"type":{"id":"t1","name":"Rega"},"due_at":"2026-10-08 08:00:00",""" +
-            """"notes":"Meio litro","status":"pending","created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}"""
+        """{"id":"m1","plant":$plantJson,"type":{"id":"t1","name":"Adubação"},"due_at":"2026-10-08 08:00:00",""" +
+            """"notes":"Adubo diluído","status":"pending","created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}"""
     private val logJson =
-        """{"id":"l1","plant":$plantJson,"type":{"id":"t1","name":"Rega"},"created_from_schedule":true,""" +
+        """{"id":"l1","plant":$plantJson,"type":{"id":"t1","name":"Adubação"},"created_from_schedule":true,""" +
             """"performed_at":"2026-10-07 08:40:00","notes":null}"""
 
     private fun ok(body: String, code: Int = 200) = MockResponse.Builder().code(code).body(body).build()
@@ -52,12 +52,12 @@ class MaintenanceRepositoryTest {
 
     @Test
     fun `tipos sao buscados uma vez so`() = runTest {
-        server.enqueue(ok("""{"data":[{"id":"t1","name":"Adubação"},{"id":"t2","name":"Rega"}]}"""))
+        server.enqueue(ok("""{"data":[{"id":"t1","name":"Adubação"},{"id":"t2","name":"Poda"}]}"""))
 
         val first = (repository.types() as ApiResult.Success).value
         val second = (repository.types() as ApiResult.Success).value
 
-        assertEquals(listOf(MaintenanceType("t1", "Adubação"), MaintenanceType("t2", "Rega")), first)
+        assertEquals(listOf(MaintenanceType("t1", "Adubação"), MaintenanceType("t2", "Poda")), first)
         assertEquals(first, second)
         assertEquals(1, server.requestCount)
     }
@@ -65,10 +65,10 @@ class MaintenanceRepositoryTest {
     @Test
     fun `falha ao buscar tipos nao fica em cache`() = runTest {
         server.enqueue(ok("""{"error":"erro interno"}""", code = 500))
-        server.enqueue(ok("""{"data":[{"id":"t1","name":"Rega"}]}"""))
+        server.enqueue(ok("""{"data":[{"id":"t1","name":"Adubação"}]}"""))
 
         assertTrue(repository.types() is ApiResult.Failure)
-        assertEquals(listOf(MaintenanceType("t1", "Rega")), (repository.types() as ApiResult.Success).value)
+        assertEquals(listOf(MaintenanceType("t1", "Adubação")), (repository.types() as ApiResult.Success).value)
     }
 
     @Test
@@ -78,7 +78,7 @@ class MaintenanceRepositoryTest {
         val page = (repository.schedules(page = 1) as ApiResult.Success).value
 
         assertEquals(
-            MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false, notes = "Meio litro"),
+            MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false, notes = "Adubo diluído"),
             page.items.single(),
         )
         assertTrue(page.hasMore)
@@ -109,7 +109,7 @@ class MaintenanceRepositoryTest {
         val page = (repository.logs(page = 1) as ApiResult.Success).value
 
         assertEquals(
-            MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 7, 8, 40), fromSchedule = true),
+            MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 40), fromSchedule = true),
             page.items.single(),
         )
         assertFalse(page.hasMore)

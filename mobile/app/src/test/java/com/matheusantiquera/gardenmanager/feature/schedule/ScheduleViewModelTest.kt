@@ -32,9 +32,9 @@ class ScheduleViewModelTest {
     private val repository = mockk<MaintenanceRepository>()
 
     private fun schedule(id: String) =
-        MaintenanceSchedule(id, "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
+        MaintenanceSchedule(id, "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
 
-    private fun log(id: String) = MaintenanceLog(id, "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 7, 8, 0))
+    private fun log(id: String) = MaintenanceLog(id, "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
 
     @Before
     fun setUp() {

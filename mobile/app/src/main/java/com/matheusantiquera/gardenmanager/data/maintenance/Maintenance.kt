@@ -3,7 +3,7 @@ package com.matheusantiquera.gardenmanager.data.maintenance
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/** Tipo do catálogo de manutenções (Rega, Poda, Adubação...). */
+/** Tipo do catálogo de manutenções (Adubação, Poda, Replante...). */
 data class MaintenanceType(
     val id: String,
     val name: String,

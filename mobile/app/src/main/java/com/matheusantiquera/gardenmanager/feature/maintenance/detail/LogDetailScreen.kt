@@ -248,8 +248,8 @@ private fun LogDetailPreview() {
         LogDetailContent(
             state = LogDetailUiState.Loaded(
                 MaintenanceLog(
-                    "l1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 9, 22, 8, 40),
-                    fromSchedule = true, notes = "Meio litro de água, folhas borrifadas.",
+                    "l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 9, 22, 8, 40),
+                    fromSchedule = true, notes = "Adubo líquido diluído, folhas limpas.",
                 ),
             ),
             readOnly = false,

@@ -47,10 +47,10 @@ class LogFormViewModelTest {
     private val clock = Clock.fixed(Instant.parse("2026-10-07T13:20:45Z"), ZoneOffset.UTC)
 
     private val plant = Plant("p1", "Monstrinha", "Monstrinha", null, true, null, null)
-    private val rega = MaintenanceType("t1", "Rega")
+    private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
-        "m1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true, notes = "Meio litro",
+        "m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true, notes = "Adubo diluído",
     )
     private val log = MaintenanceLog(
         "l1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 1, 17, 15), fromSchedule = true, notes = "Podei",
@@ -60,7 +60,7 @@ class LogFormViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         coEvery { plantRepository.get("p1") } returns ApiResult.Success(plant)
-        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(rega, poda))
+        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(adubacao, poda))
         coEvery { maintenanceRepository.getSchedule("m1") } returns ApiResult.Success(schedule)
         coEvery { maintenanceRepository.getLog("l1") } returns ApiResult.Success(log)
     }
@@ -91,7 +91,7 @@ class LogFormViewModelTest {
 
         assertTrue(state.isFromSchedule)
         assertEquals("t1", state.typeId)
-        assertEquals("Meio litro", state.notes)
+        assertEquals("Adubo diluído", state.notes)
         assertEquals(LocalTime.of(13, 20), state.time)
     }
 
@@ -173,7 +173,7 @@ class LogFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Meio litro", scheduleId = "m1"))
+            maintenanceRepository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Adubo diluído", scheduleId = "m1"))
         }
     }
 

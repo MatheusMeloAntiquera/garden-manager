@@ -35,7 +35,12 @@
     "SalvandoRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Salvando registro", "w": 390, "x": 1880, "y": 6600 },
     "ManutencaoAgendada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe da planta: mensagem de agendada", "w": 390, "x": 2350, "y": 6600 },
     "ManutencaoRegistrada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Agenda: mensagem de registrada", "w": 390, "x": 2820, "y": 6600 },
-    "DetalheRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe do registro", "w": 390, "x": 3290, "y": 6600 }
+    "DetalheRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe do registro", "w": 390, "x": 3290, "y": 6600 },
+    "Regas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas", "w": 390, "x": 0, "y": 8044 },
+    "RegasHistorico.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: histórico", "w": 390, "x": 470, "y": 8044 },
+    "RegaRegistrada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: mensagem de registrada", "w": 390, "x": 940, "y": 8044 },
+    "FormRega.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Editar rega", "w": 390, "x": 1410, "y": 8044 },
+    "ConfirmarExcluirRega.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Confirmar: excluir rega", "w": 390, "x": 1880, "y": 8044 }
   },
   "createdOnFiles": { "at": "2026-10-01T12:00:00Z", "v": 1 },
   "designSystems": [],
@@ -43,10 +48,11 @@
   "notes": {
     "linhaA": { "kind": "title1", "maxW": 1800, "text": "Acesso, ambientes e plantas", "w": 240, "x": 0, "y": 880 },
     "linhaB": { "kind": "title1", "maxW": 1800, "text": "Planta, agenda e perfil", "w": 240, "x": 0, "y": 2144 },
-    "linhaC": { "kind": "title1", "maxW": 3210, "text": "Edição e exclusões", "x": 0, "y": 3408 },
+    "linhaC": { "kind": "title1", "maxW": 3210, "text": "Edição e exclusões", "w": 240, "x": 0, "y": 3408 },
     "linhaD": { "kind": "title1", "maxW": 2270, "text": "Ambientes: telas e estados novos", "w": 240, "x": 0, "y": 4372 },
     "linhaE": { "kind": "title1", "maxW": 2270, "text": "Plantas: telas e estados novos", "w": 240, "x": 0, "y": 5336 },
     "linhaF": { "kind": "title1", "maxW": 4150, "text": "Manutenções: histórico, formulários e estados novos", "w": 240, "x": 0, "y": 6300 },
+    "linhaG": { "kind": "title1", "maxW": 2270, "text": "Regas", "w": 240, "x": 0, "y": 7744 },
     "paleta": { "kind": "title1", "maxW": 1200, "text": "Paleta e tipografia", "w": 240, "x": 0, "y": -300 }
   },
   "order": [
@@ -83,7 +89,12 @@
     "ManutencaoAgendada.dc.html",
     "ManutencaoRegistrada.dc.html",
     "DetalheRegistro.dc.html",
-    "DetalhePlantaArquivada.dc.html"
+    "DetalhePlantaArquivada.dc.html",
+    "Regas.dc.html",
+    "RegasHistorico.dc.html",
+    "RegaRegistrada.dc.html",
+    "FormRega.dc.html",
+    "ConfirmarExcluirRega.dc.html"
   ],
   "pages": [],
   "title": "Garden Manager — Telas do App"
