@@ -254,7 +254,7 @@ type testEnv struct {
 	plants *fakePlants
 	types  *fakeTypes
 
-	rega, poda uuid.UUID
+	adubacao, poda uuid.UUID
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -278,7 +278,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	svc.now = func() time.Time { return fixedNow }
 
 	env := &testEnv{svc: svc, plants: plants, types: types}
-	env.rega = env.addType("Rega")
+	env.adubacao = env.addType("Adubação")
 	env.poda = env.addType("Poda")
 	return env
 }
@@ -342,8 +342,8 @@ func TestListTypes(t *testing.T) {
 		t.Fatalf("ListTypes retornou erro: %v", err)
 	}
 
-	if len(list.Data) != 2 || list.Data[0].Name != "Poda" || list.Data[1].Name != "Rega" {
-		t.Errorf("esperava Poda e Rega em ordem alfabética, obteve %+v", list.Data)
+	if len(list.Data) != 2 || list.Data[0].Name != "Adubação" || list.Data[1].Name != "Poda" {
+		t.Errorf("esperava Adubação e Poda em ordem alfabética, obteve %+v", list.Data)
 	}
 }
 
@@ -354,7 +354,7 @@ func TestCreateSchedule(t *testing.T) {
 
 	s := createSchedule(t, env.svc, userID, ScheduleInput{
 		PlantID: &plantID,
-		TypeID:  &env.rega,
+		TypeID:  &env.adubacao,
 		DueAt:   at(24 * time.Hour),
 		Notes:   ptr("  meio litro  "),
 	})
@@ -362,7 +362,7 @@ func TestCreateSchedule(t *testing.T) {
 	if s.Status != domain.MaintenanceStatusPending {
 		t.Errorf("esperava status pending, obteve %q", s.Status)
 	}
-	if s.Plant.DisplayName != "Samambaia" || s.Type.Name != "Rega" {
+	if s.Plant.DisplayName != "Samambaia" || s.Type.Name != "Adubação" {
 		t.Errorf("esperava planta e tipo no resumo, obteve %+v / %+v", s.Plant, s.Type)
 	}
 	if s.Notes == nil || *s.Notes != "meio litro" {
@@ -375,7 +375,7 @@ func TestCreateScheduleWithPastDueIsOverdue(t *testing.T) {
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
 
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(-time.Hour)})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(-time.Hour)})
 
 	if s.Status != domain.MaintenanceStatusOverdue {
 		t.Errorf("esperava status overdue, obteve %q", s.Status)
@@ -388,10 +388,10 @@ func TestCreateScheduleValidation(t *testing.T) {
 	plantID := env.addPlant(userID, "Samambaia")
 
 	tests := map[string]ScheduleInput{
-		"sem planta":        {TypeID: &env.rega, DueAt: at(time.Hour)},
+		"sem planta":        {TypeID: &env.adubacao, DueAt: at(time.Hour)},
 		"sem tipo":          {PlantID: &plantID, DueAt: at(time.Hour)},
-		"sem prazo":         {PlantID: &plantID, TypeID: &env.rega},
-		"notes muito longo": {PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour), Notes: ptr(strings.Repeat("a", 2001))},
+		"sem prazo":         {PlantID: &plantID, TypeID: &env.adubacao},
+		"notes muito longo": {PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Notes: ptr(strings.Repeat("a", 2001))},
 	}
 
 	for name, input := range tests {
@@ -410,7 +410,7 @@ func TestCreateScheduleRejectsInvalidReferences(t *testing.T) {
 	othersPlant := env.addPlant(other, "De outro usuário")
 	missing := uuid.New()
 
-	_, err := env.svc.CreateSchedule(ctx, owner, ScheduleInput{PlantID: &othersPlant, TypeID: &env.rega, DueAt: at(time.Hour)})
+	_, err := env.svc.CreateSchedule(ctx, owner, ScheduleInput{PlantID: &othersPlant, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 	if !errors.Is(err, ErrInvalidPlant) {
 		t.Errorf("planta de outro usuário: esperava ErrInvalidPlant, obteve: %v", err)
 	}
@@ -441,14 +441,14 @@ func TestCreateLogFromScheduleInheritsFieldsAndDeletesIt(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(-time.Hour), Notes: ptr("meio litro")})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(-time.Hour), Notes: ptr("meio litro")})
 
 	l := createLog(t, env.svc, userID, CreateLogInput{ScheduleID: &s.ID, PerformedAt: at(0)})
 
 	if !l.CreatedFromSchedule {
 		t.Error("esperava created_from_schedule true")
 	}
-	if l.Plant.ID != plantID || l.Type.ID != env.rega {
+	if l.Plant.ID != plantID || l.Type.ID != env.adubacao {
 		t.Errorf("esperava planta e tipo herdados do agendamento, obteve %+v / %+v", l.Plant, l.Type)
 	}
 	if l.Notes == nil || *l.Notes != "meio litro" {
@@ -464,7 +464,7 @@ func TestCreateLogFromScheduleKeepsOwnNotes(t *testing.T) {
 	env := newTestEnv(t)
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour), Notes: ptr("meio litro")})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Notes: ptr("meio litro")})
 
 	l := createLog(t, env.svc, userID, CreateLogInput{ScheduleID: &s.ID, PerformedAt: at(0), Notes: ptr("regada com um litro")})
 
@@ -479,9 +479,9 @@ func TestCreateLogScheduleRules(t *testing.T) {
 	owner, other := uuid.New(), uuid.New()
 	plantID := env.addPlant(owner, "Samambaia")
 	anotherPlant := env.addPlant(owner, "Alecrim")
-	s := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)})
+	s := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 	othersPlant := env.addPlant(other, "De outro usuário")
-	othersSchedule := createSchedule(t, env.svc, other, ScheduleInput{PlantID: &othersPlant, TypeID: &env.rega, DueAt: at(time.Hour)})
+	othersSchedule := createSchedule(t, env.svc, other, ScheduleInput{PlantID: &othersPlant, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 
 	_, err := env.svc.CreateLog(ctx, owner, CreateLogInput{ScheduleID: &othersSchedule.ID, PerformedAt: at(0)})
 	if !errors.Is(err, ErrInvalidSchedule) {
@@ -517,9 +517,9 @@ func TestCreateLogValidation(t *testing.T) {
 	plantID := env.addPlant(userID, "Samambaia")
 
 	tests := map[string]CreateLogInput{
-		"sem planta nem agendamento": {TypeID: &env.rega, PerformedAt: at(0)},
+		"sem planta nem agendamento": {TypeID: &env.adubacao, PerformedAt: at(0)},
 		"sem tipo nem agendamento":   {PlantID: &plantID, PerformedAt: at(0)},
-		"sem data":                   {PlantID: &plantID, TypeID: &env.rega},
+		"sem data":                   {PlantID: &plantID, TypeID: &env.adubacao},
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -528,7 +528,7 @@ func TestCreateLogValidation(t *testing.T) {
 		})
 	}
 
-	_, err := env.svc.CreateLog(ctx, userID, CreateLogInput{PlantID: &plantID, TypeID: &env.rega, PerformedAt: at(time.Minute)})
+	_, err := env.svc.CreateLog(ctx, userID, CreateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(time.Minute)})
 	if !errors.Is(err, ErrPerformedAtInFuture) {
 		t.Errorf("data no futuro: esperava ErrPerformedAtInFuture, obteve: %v", err)
 	}
@@ -540,7 +540,7 @@ func TestUpdateLogKeepsCreatedFromSchedule(t *testing.T) {
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
 	anotherPlant := env.addPlant(userID, "Alecrim")
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 	l := createLog(t, env.svc, userID, CreateLogInput{ScheduleID: &s.ID, PerformedAt: at(-time.Hour)})
 
 	updated, err := env.svc.UpdateLog(ctx, userID, l.ID, UpdateLogInput{
@@ -556,7 +556,7 @@ func TestUpdateLogKeepsCreatedFromSchedule(t *testing.T) {
 		t.Errorf("esperava o registro substituído, obteve %+v", updated)
 	}
 
-	_, err = env.svc.UpdateLog(ctx, userID, l.ID, UpdateLogInput{PlantID: &plantID, TypeID: &env.rega, PerformedAt: at(time.Hour)})
+	_, err = env.svc.UpdateLog(ctx, userID, l.ID, UpdateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(time.Hour)})
 	if !errors.Is(err, ErrPerformedAtInFuture) {
 		t.Errorf("data no futuro: esperava ErrPerformedAtInFuture, obteve: %v", err)
 	}
@@ -568,7 +568,7 @@ func TestUpdateSchedule(t *testing.T) {
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
 	anotherPlant := env.addPlant(userID, "Alecrim")
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour), Notes: ptr("antes")})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Notes: ptr("antes")})
 
 	updated, err := env.svc.UpdateSchedule(ctx, userID, s.ID, ScheduleInput{PlantID: &anotherPlant, TypeID: &env.poda, DueAt: at(-48 * time.Hour)})
 	if err != nil {
@@ -593,7 +593,7 @@ func TestDeleteSchedule(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()
 	plantID := env.addPlant(userID, "Samambaia")
-	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)})
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 
 	if err := env.svc.DeleteSchedule(ctx, userID, s.ID); err != nil {
 		t.Fatalf("DeleteSchedule retornou erro: %v", err)
@@ -613,14 +613,14 @@ func TestListSchedulesFiltersAndPagination(t *testing.T) {
 	samambaia := env.addPlant(owner, "Samambaia")
 	alecrim := env.addPlant(owner, "Alecrim")
 
-	overdue := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &samambaia, TypeID: &env.rega, DueAt: at(-2 * time.Hour)})
+	overdue := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &samambaia, TypeID: &env.adubacao, DueAt: at(-2 * time.Hour)})
 	overdue2 := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &alecrim, TypeID: &env.poda, DueAt: at(-time.Hour)})
 	pending := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &samambaia, TypeID: &env.poda, DueAt: at(time.Hour)})
-	executed := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &alecrim, TypeID: &env.rega, DueAt: at(30 * time.Minute)})
+	executed := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &alecrim, TypeID: &env.adubacao, DueAt: at(30 * time.Minute)})
 	createLog(t, env.svc, owner, CreateLogInput{ScheduleID: &executed.ID, PerformedAt: at(0)})
 
 	othersPlant := env.addPlant(other, "De outro usuário")
-	createSchedule(t, env.svc, other, ScheduleInput{PlantID: &othersPlant, TypeID: &env.rega, DueAt: at(time.Hour)})
+	createSchedule(t, env.svc, other, ScheduleInput{PlantID: &othersPlant, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 
 	tests := []struct {
 		name  string
@@ -660,18 +660,18 @@ func TestArchivedPlantRejectsNewMaintenances(t *testing.T) {
 	owner := uuid.New()
 	plantID := env.addPlant(owner, "Samambaia")
 
-	schedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)})
-	log := createLog(t, env.svc, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.rega, PerformedAt: at(-time.Hour)})
+	schedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)})
+	log := createLog(t, env.svc, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(-time.Hour)})
 
 	// A planta é arquivada depois de ter agendamento e histórico.
 	p := env.plants.byID[plantID]
 	p.Active = false
 	env.plants.byID[plantID] = p
 
-	if _, err := env.svc.CreateSchedule(ctx, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)}); !errors.Is(err, ErrArchivedPlant) {
+	if _, err := env.svc.CreateSchedule(ctx, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)}); !errors.Is(err, ErrArchivedPlant) {
 		t.Errorf("agendar em planta arquivada: esperava ErrArchivedPlant, obteve: %v", err)
 	}
-	if _, err := env.svc.CreateLog(ctx, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.rega, PerformedAt: at(-time.Minute)}); !errors.Is(err, ErrArchivedPlant) {
+	if _, err := env.svc.CreateLog(ctx, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(-time.Minute)}); !errors.Is(err, ErrArchivedPlant) {
 		t.Errorf("registrar em planta arquivada: esperava ErrArchivedPlant, obteve: %v", err)
 	}
 	if _, err := env.svc.CreateLog(ctx, owner, CreateLogInput{ScheduleID: &schedule.ID, PerformedAt: at(-time.Minute)}); !errors.Is(err, ErrArchivedPlant) {
@@ -703,10 +703,10 @@ func TestListFiltersByPlantActive(t *testing.T) {
 	active := env.addPlant(owner, "Ativa")
 	archived := env.addPlant(owner, "Arquivada")
 
-	activeSchedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &active, TypeID: &env.rega, DueAt: at(-time.Hour)})
-	archivedSchedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &archived, TypeID: &env.rega, DueAt: at(-2 * time.Hour)})
-	activeLog := createLog(t, env.svc, owner, CreateLogInput{PlantID: &active, TypeID: &env.rega, PerformedAt: at(-time.Hour)})
-	archivedLog := createLog(t, env.svc, owner, CreateLogInput{PlantID: &archived, TypeID: &env.rega, PerformedAt: at(-2 * time.Hour)})
+	activeSchedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &active, TypeID: &env.adubacao, DueAt: at(-time.Hour)})
+	archivedSchedule := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &archived, TypeID: &env.adubacao, DueAt: at(-2 * time.Hour)})
+	activeLog := createLog(t, env.svc, owner, CreateLogInput{PlantID: &active, TypeID: &env.adubacao, PerformedAt: at(-time.Hour)})
+	archivedLog := createLog(t, env.svc, owner, CreateLogInput{PlantID: &archived, TypeID: &env.adubacao, PerformedAt: at(-2 * time.Hour)})
 
 	// A planta é arquivada depois de ter agendamento e histórico.
 	p := env.plants.byID[archived]
@@ -763,11 +763,11 @@ func TestListPlantMaintenances(t *testing.T) {
 	samambaia := env.addPlant(owner, "Samambaia")
 	alecrim := env.addPlant(owner, "Alecrim")
 
-	createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &samambaia, TypeID: &env.rega, DueAt: at(time.Hour)})
-	createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &alecrim, TypeID: &env.rega, DueAt: at(time.Hour)})
+	createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &samambaia, TypeID: &env.adubacao, DueAt: at(time.Hour)})
+	createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &alecrim, TypeID: &env.adubacao, DueAt: at(time.Hour)})
 	createLog(t, env.svc, owner, CreateLogInput{PlantID: &samambaia, TypeID: &env.poda, PerformedAt: at(-time.Hour)})
-	createLog(t, env.svc, owner, CreateLogInput{PlantID: &samambaia, TypeID: &env.rega, PerformedAt: at(0)})
-	createLog(t, env.svc, owner, CreateLogInput{PlantID: &alecrim, TypeID: &env.rega, PerformedAt: at(0)})
+	createLog(t, env.svc, owner, CreateLogInput{PlantID: &samambaia, TypeID: &env.adubacao, PerformedAt: at(0)})
+	createLog(t, env.svc, owner, CreateLogInput{PlantID: &alecrim, TypeID: &env.adubacao, PerformedAt: at(0)})
 
 	schedules, err := env.svc.ListPlantSchedules(ctx, owner, samambaia, ListSchedulesInput{})
 	if err != nil {
@@ -781,7 +781,7 @@ func TestListPlantMaintenances(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPlantLogs retornou erro: %v", err)
 	}
-	if logs.Total != 2 || logs.Data[0].Type.Name != "Rega" || logs.Data[1].Type.Name != "Poda" {
+	if logs.Total != 2 || logs.Data[0].Type.Name != "Adubação" || logs.Data[1].Type.Name != "Poda" {
 		t.Errorf("esperava 2 execuções da Samambaia, da mais recente para a mais antiga, obteve %+v", logs.Data)
 	}
 
@@ -805,13 +805,13 @@ func TestOtherUserCannotAccessMaintenances(t *testing.T) {
 	owner, intruder := uuid.New(), uuid.New()
 	plantID := env.addPlant(owner, "Samambaia")
 	intruderPlant := env.addPlant(intruder, "Do intruso")
-	s := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.rega, DueAt: at(time.Hour)})
-	l := createLog(t, env.svc, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.rega, PerformedAt: at(0)})
+	s := createSchedule(t, env.svc, owner, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour)})
+	l := createLog(t, env.svc, owner, CreateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(0)})
 
 	if _, err := env.svc.GetSchedule(ctx, intruder, s.ID); !errors.Is(err, ErrScheduleNotFound) {
 		t.Errorf("GetSchedule: esperava ErrScheduleNotFound, obteve: %v", err)
 	}
-	if _, err := env.svc.UpdateSchedule(ctx, intruder, s.ID, ScheduleInput{PlantID: &intruderPlant, TypeID: &env.rega, DueAt: at(time.Hour)}); !errors.Is(err, ErrScheduleNotFound) {
+	if _, err := env.svc.UpdateSchedule(ctx, intruder, s.ID, ScheduleInput{PlantID: &intruderPlant, TypeID: &env.adubacao, DueAt: at(time.Hour)}); !errors.Is(err, ErrScheduleNotFound) {
 		t.Errorf("UpdateSchedule: esperava ErrScheduleNotFound, obteve: %v", err)
 	}
 	if err := env.svc.DeleteSchedule(ctx, intruder, s.ID); !errors.Is(err, ErrScheduleNotFound) {
@@ -820,7 +820,7 @@ func TestOtherUserCannotAccessMaintenances(t *testing.T) {
 	if _, err := env.svc.GetLog(ctx, intruder, l.ID); !errors.Is(err, ErrLogNotFound) {
 		t.Errorf("GetLog: esperava ErrLogNotFound, obteve: %v", err)
 	}
-	if _, err := env.svc.UpdateLog(ctx, intruder, l.ID, UpdateLogInput{PlantID: &intruderPlant, TypeID: &env.rega, PerformedAt: at(0)}); !errors.Is(err, ErrLogNotFound) {
+	if _, err := env.svc.UpdateLog(ctx, intruder, l.ID, UpdateLogInput{PlantID: &intruderPlant, TypeID: &env.adubacao, PerformedAt: at(0)}); !errors.Is(err, ErrLogNotFound) {
 		t.Errorf("UpdateLog: esperava ErrLogNotFound, obteve: %v", err)
 	}
 	if err := env.svc.DeleteLog(ctx, intruder, l.ID); !errors.Is(err, ErrLogNotFound) {

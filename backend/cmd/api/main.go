@@ -18,6 +18,7 @@ import (
 	"github.com/matheusantiquera/garden-manager/backend/internal/maintenance"
 	"github.com/matheusantiquera/garden-manager/backend/internal/plant"
 	"github.com/matheusantiquera/garden-manager/backend/internal/species"
+	"github.com/matheusantiquera/garden-manager/backend/internal/watering"
 	"github.com/matheusantiquera/garden-manager/backend/pkg/datetime"
 	"github.com/matheusantiquera/garden-manager/backend/pkg/logger"
 	"github.com/matheusantiquera/garden-manager/backend/pkg/password"
@@ -92,12 +93,16 @@ func run(log *slog.Logger) error {
 	)
 	maintenanceHandler := maintenance.NewHandler(maintenanceService)
 
+	wateringService := watering.NewService(watering.NewRepository(pool), plantRepo, v)
+	wateringHandler := watering.NewHandler(wateringService)
+
 	mux := http.NewServeMux()
 	authHandler.RegisterRoutes(mux, tokens)
 	environmentHandler.RegisterRoutes(mux, tokens)
 	speciesHandler.RegisterRoutes(mux, tokens)
 	plantHandler.RegisterRoutes(mux, tokens)
 	maintenanceHandler.RegisterRoutes(mux, tokens)
+	wateringHandler.RegisterRoutes(mux, tokens)
 
 	server := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
