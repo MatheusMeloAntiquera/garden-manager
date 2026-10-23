@@ -8,7 +8,9 @@ O projeto segue o [Package Oriented Design](https://www.gobeyond.dev/packages-as
 
 ```
 backend/
-├── cmd/api          # ponto de entrada da aplicação (main.go)
+├── cmd/api          # servidor HTTP local (main.go)
+├── cmd/lambda       # mesma API rodando no AWS Lambda (produção)
+├── internal/app     # montagem das dependências e rotas, compartilhada por cmd/api e cmd/lambda
 ├── config           # carregamento de configuração via variáveis de ambiente
 ├── domain           # tipos de domínio (User, RefreshToken, Environment, Species, Plant, Maintenance*, Watering)
 ├── internal/auth    # domínio de autenticação: dto, service, repository, handler
@@ -23,7 +25,7 @@ backend/
 
 ## Requisitos
 
-- Go 1.22+
+- Go 1.26+
 - Docker e Docker Compose (o Postgres 18 sobe pelo Compose; as migrations usam `uuidv7()`, que só existe a partir da versão 18)
 
 ## Rodando localmente
@@ -53,6 +55,18 @@ backend/
    ```
 
 A API sobe em `http://localhost:8080`.
+
+## Health check
+
+`GET /healthz` é público e responde `200 {"status":"ok"}` quando o banco responde ao ping, ou `503` quando não responde.
+
+## Deploy
+
+A produção roda no AWS Lambda com o banco no Neon. O passo a passo, os avisos de custo e o rollback estão em [docs/deploy.md](../docs/deploy.md). Para gerar o binário do Lambda localmente:
+
+```bash
+make build-lambda
+```
 
 ## Testes
 

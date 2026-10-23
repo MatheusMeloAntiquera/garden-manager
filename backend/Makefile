@@ -1,4 +1,4 @@
-.PHONY: db-up db-down migrate-up migrate-down run test
+.PHONY: db-up db-down migrate-up migrate-down run test build-lambda build-GardenApiFunction
 
 # Sobe o Postgres em background.
 db-up:
@@ -26,3 +26,11 @@ run:
 # Roda todos os testes.
 test:
 	go test ./...
+
+# Gera o binário do Lambda (linux/arm64) em bin/bootstrap.
+build-lambda:
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -trimpath -ldflags="-s -w" -o bin/bootstrap ./cmd/lambda
+
+# Chamado pelo `sam build` (deploy/template.yaml) com ARTIFACTS_DIR definido.
+build-GardenApiFunction:
+	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -trimpath -ldflags="-s -w" -o $(ARTIFACTS_DIR)/bootstrap ./cmd/lambda
