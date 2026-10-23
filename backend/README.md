@@ -10,12 +10,13 @@ O projeto segue o [Package Oriented Design](https://www.gobeyond.dev/packages-as
 backend/
 ├── cmd/api          # ponto de entrada da aplicação (main.go)
 ├── config           # carregamento de configuração via variáveis de ambiente
-├── domain           # tipos de domínio (User, RefreshToken, Environment, Species, Plant, Maintenance*)
+├── domain           # tipos de domínio (User, RefreshToken, Environment, Species, Plant, Maintenance*, Watering)
 ├── internal/auth    # domínio de autenticação: dto, service, repository, handler
 ├── internal/environment # domínio de ambientes: dto, service, repository, handler
 ├── internal/species # catálogo de espécies (somente leitura): dto, service, repository, handler
 ├── internal/plant   # domínio de plantas: dto, service, repository, handler
 ├── internal/maintenance # domínio de manutenções (tipos, agendamentos e execuções): dto, service, repositories, handler
+├── internal/watering # domínio de regas (registro e situação de rega das plantas): dto, service, repository, handler
 ├── pkg              # código reutilizável: postgres, password, token, validator, httpx, pagination, datetime, logger
 └── migrations       # migrations SQL do banco
 ```
@@ -230,7 +231,7 @@ Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam os r
 
 ### Tipos de manutenção
 
-Catálogo **somente leitura**, carregado pela migration `000009_seed_maintenance_types`: Adubação, Mudança de Ambiente, Outro, Poda, Rega e Replante.
+Catálogo **somente leitura**, carregado pela migration `000009_seed_maintenance_types`: Adubação, Mudança de Ambiente, Outro, Poda e Replante. A rega não é um tipo de manutenção: tem domínio próprio (veja [Regas](#regas)); a migration `000013_remove_watering_maintenance_type` removeu o tipo Rega e os agendamentos e execuções dele.
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -262,7 +263,7 @@ A resposta traz `status`, calculado na hora da consulta: `overdue` se o prazo j�
 Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `status` (`pending` ou `overdue`), `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `due_from` e `due_to` (intervalo do prazo, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Rega" }, "due_at": "2026-10-05 08:00:00", "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Adubação" }, "due_at": "2026-10-05 08:00:00", "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Execuções
@@ -294,12 +295,59 @@ Planta arquivada não recebe agendamentos nem execuções novas, mas o que ela j
 Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `performed_from` e `performed_to` (intervalo da execução, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Rega" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Poda" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Manutenções de uma planta
 
 `GET /api/v1/plants/{id}/maintenance-schedules` e `GET /api/v1/plants/{id}/maintenance-logs` aceitam os mesmos parâmetros das listagens acima (o `plant_id` é o da rota) e respondem `404` se a planta não existir ou for de outro usuário.
+
+## Regas
+
+A rega tem domínio próprio, separado das manutenções: é um registro simples de que a planta foi regada, só com a data (sem observações e sem agendamento). A tabela `waterings` não tem `user_id`: o dono da rega é o dono da planta.
+
+Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam as regas das plantas do próprio usuário; as de outro usuário respondem `404`. Excluir uma planta apaga as regas dela. `performed_at` e `last_watered_at` usam o mesmo formato de datas das manutenções (`AAAA-MM-DD HH:mm:ss`, no fuso `APP_TIMEZONE`); `created_at` e `updated_at` ficam em RFC 3339.
+
+### Rotas
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/v1/waterings` | Registra uma rega (`201`) |
+| GET | `/api/v1/waterings` | Lista as regas do usuário, da mais recente para a mais antiga |
+| GET | `/api/v1/waterings/{id}` | Retorna uma rega |
+| PUT | `/api/v1/waterings/{id}` | Altera a data da rega (a planta não muda; não vale para planta arquivada) |
+| DELETE | `/api/v1/waterings/{id}` | Exclui a rega (`204`; não vale para planta arquivada) |
+| GET | `/api/v1/plants/{id}/waterings` | Lista as regas de uma planta (`404` se a planta não existir ou for de outro usuário) |
+| GET | `/api/v1/watering-status` | Última rega de cada planta ativa do usuário (sem paginação) |
+
+### Campos
+
+| Campo | Regras |
+|---|---|
+| `plant_id` | obrigatório, só no POST; precisa ser uma planta do próprio usuário e **ativa** |
+| `performed_at` | obrigatório; data da rega (`AAAA-MM-DD HH:mm:ss`), não pode estar no futuro |
+
+Erros específicos (`422`): planta inexistente ou de outro usuário (ao registrar), planta arquivada (ao registrar, editar ou excluir) ou `performed_at` no futuro.
+
+As regas de uma planta arquivada são **somente leitura**: a planta não recebe regas novas, e as que ela já tinha continuam aparecendo nas listagens e no `GET /waterings/{id}`, mas editar ou excluir uma delas responde `422`. A planta arquivada também não aparece em `/watering-status`, que só traz plantas ativas.
+
+Parâmetros de query das listagens (todos opcionais): `plant_id`, `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `performed_from` e `performed_to` (intervalo da rega, inclusive), `page` e `page_size`.
+
+```json
+{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "performed_at": "2026-10-05 08:30:00", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+```
+
+### Situação de rega
+
+`GET /api/v1/watering-status` lista as plantas **ativas** do usuário com a data da última rega (`null` se nunca foi regada). A ordem é a de quem precisa de atenção primeiro: as nunca regadas, depois da rega mais antiga para a mais recente.
+
+```json
+{ "data": [ { "plant": { "id": "…", "display_name": "Hortelã" }, "last_watered_at": null }, { "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "last_watered_at": "2026-10-05 08:30:00" } ] }
+```
+
+### Futuro
+
+Frequência de rega por planta, com a próxima rega calculada a partir da última registrada.
 
 ## Exemplos (curl)
 
@@ -362,7 +410,7 @@ curl -X DELETE http://localhost:8080/api/v1/plants/<id>   -H "Authorization: Bea
 curl http://localhost:8080/api/v1/maintenance-types   -H "Authorization: Bearer <access_token>"
 
 # Agendar uma manutenção
-curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-05 08:00:00","notes":"Meio litro de água"}'
+curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-05 08:00:00","notes":"Adubo líquido diluído"}'
 
 # Listar agendamentos atrasados
 curl "http://localhost:8080/api/v1/maintenance-schedules?status=overdue"   -H "Authorization: Bearer <access_token>"
@@ -394,4 +442,22 @@ curl -X DELETE http://localhost:8080/api/v1/maintenance-logs/<id>   -H "Authoriz
 # Manutenções de uma planta
 curl http://localhost:8080/api/v1/plants/<id>/maintenance-schedules   -H "Authorization: Bearer <access_token>"
 curl http://localhost:8080/api/v1/plants/<id>/maintenance-logs   -H "Authorization: Bearer <access_token>"
+
+# Registrar uma rega
+curl -X POST http://localhost:8080/api/v1/waterings   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","performed_at":"2026-10-05 08:30:00"}'
+
+# Listar regas de outubro
+curl "http://localhost:8080/api/v1/waterings?performed_from=2026-10-01%2000:00:00&performed_to=2026-10-31%2023:59:59"   -H "Authorization: Bearer <access_token>"
+
+# Editar a data de uma rega
+curl -X PUT http://localhost:8080/api/v1/waterings/<id>   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"performed_at":"2026-10-05 07:00:00"}'
+
+# Excluir rega
+curl -X DELETE http://localhost:8080/api/v1/waterings/<id>   -H "Authorization: Bearer <access_token>"
+
+# Regas de uma planta
+curl http://localhost:8080/api/v1/plants/<id>/waterings   -H "Authorization: Bearer <access_token>"
+
+# Situação de rega das plantas ativas
+curl http://localhost:8080/api/v1/watering-status   -H "Authorization: Bearer <access_token>"
 ```

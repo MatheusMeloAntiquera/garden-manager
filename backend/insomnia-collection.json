@@ -26,10 +26,11 @@
         "plant_id": "",
         "maintenance_type_id": "",
         "maintenance_schedule_id": "",
-        "maintenance_log_id": ""
+        "maintenance_log_id": "",
+        "watering_id": ""
       },
       "dataPropertyOrder": {
-        "&": ["base_url", "access_token", "refresh_token", "environment_id", "species_id", "plant_id", "maintenance_type_id", "maintenance_schedule_id", "maintenance_log_id"]
+        "&": ["base_url", "access_token", "refresh_token", "environment_id", "species_id", "plant_id", "maintenance_type_id", "maintenance_schedule_id", "maintenance_log_id", "watering_id"]
       },
       "color": null,
       "isPrivate": false,
@@ -550,7 +551,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-schedules",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"notes\": \"Meio litro de água\"\n}"
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"notes\": \"Adubo líquido diluído\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -878,6 +879,249 @@
       ],
       "authentication": {},
       "metaSortKey": 7,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "fld_waterings",
+      "_type": "request_group",
+      "parentId": "wrk_garden_manager_auth",
+      "name": "Waterings",
+      "description": "Regas: registro simples de que a planta foi regada, só com a data (sem observações). Datas no formato AAAA-MM-DD HH:mm:ss. Use Create Plant para preencher plant_id.",
+      "metaSortKey": 6
+    },
+    {
+      "_id": "req_waterings_create",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Create Watering",
+      "description": "Registra uma rega. plant_id (planta ativa do usuário) e performed_at são obrigatórios; performed_at não pode estar no futuro.\n\nO after-response script grava o id criado na variável watering_id.",
+      "method": "POST",
+      "url": "{{ _.base_url }}/api/v1/waterings",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"performed_at\": \"2026-10-05 08:30:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "afterResponseScript": "if (insomnia.response.code === 201) {\n  const body = insomnia.response.json();\n  insomnia.environment.set('watering_id', body.id);\n  console.log('watering_id salvo no environment.');\n} else {\n  console.log('Criação falhou. Status:', insomnia.response.code);\n}",
+      "metaSortKey": 1,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_waterings_list",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "List Waterings",
+      "description": "Lista as regas do usuário, da mais recente para a mais antiga. Parâmetros opcionais: plant_id, plant_active (true, false), performed_from, performed_to, page e page_size.",
+      "method": "GET",
+      "url": "{{ _.base_url }}/api/v1/waterings",
+      "body": {},
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "page",
+          "value": "1"
+        },
+        {
+          "name": "page_size",
+          "value": "20"
+        },
+        {
+          "name": "plant_id",
+          "value": "{{ _.plant_id }}",
+          "disabled": true
+        },
+        {
+          "name": "plant_active",
+          "value": "true",
+          "disabled": true
+        },
+        {
+          "name": "performed_from",
+          "value": "2026-10-01 00:00:00",
+          "disabled": true
+        },
+        {
+          "name": "performed_to",
+          "value": "2026-10-31 23:59:59",
+          "disabled": true
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 2,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_waterings_get",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Get Watering",
+      "description": "Retorna uma rega. 404 se não existir ou for de planta de outro usuário.",
+      "method": "GET",
+      "url": "{{ _.base_url }}/api/v1/waterings/{{ _.watering_id }}",
+      "body": {},
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 3,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_waterings_update",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Update Watering",
+      "description": "Altera a data da rega. A planta não muda; performed_at não pode estar no futuro.",
+      "method": "PUT",
+      "url": "{{ _.base_url }}/api/v1/waterings/{{ _.watering_id }}",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"performed_at\": \"2026-10-05 07:00:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 4,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_waterings_delete",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Delete Watering",
+      "description": "Exclui a rega (204).",
+      "method": "DELETE",
+      "url": "{{ _.base_url }}/api/v1/waterings/{{ _.watering_id }}",
+      "body": {},
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 5,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_watering_status",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Watering Status",
+      "description": "Lista as plantas ativas do usuário com a data da última rega (null se nunca foi regada): primeiro as nunca regadas, depois da rega mais antiga para a mais recente. Sem paginação.",
+      "method": "GET",
+      "url": "{{ _.base_url }}/api/v1/watering-status",
+      "body": {},
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 6,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
+      "_id": "req_plants_waterings",
+      "_type": "request",
+      "parentId": "fld_plants",
+      "name": "List Plant Waterings",
+      "description": "Lista as regas da planta. Aceita os mesmos parâmetros de List Waterings (exceto plant_id). 404 se a planta não existir.",
+      "method": "GET",
+      "url": "{{ _.base_url }}/api/v1/plants/{{ _.plant_id }}/waterings",
+      "body": {},
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "page",
+          "value": "1"
+        },
+        {
+          "name": "page_size",
+          "value": "20"
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 8,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
