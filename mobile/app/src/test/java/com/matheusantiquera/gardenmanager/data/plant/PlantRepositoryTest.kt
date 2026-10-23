@@ -109,7 +109,7 @@ class PlantRepositoryTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
                 request.url.encodedPath.endsWith("/maintenance-schedules") -> ok(
-                    """{"data":[{"id":"m1","plant":{"id":"p1","display_name":"Monstrinha"},"type":{"id":"t1","name":"Rega"},""" +
+                    """{"data":[{"id":"m1","plant":{"id":"p1","display_name":"Monstrinha"},"type":{"id":"t1","name":"Adubação"},""" +
                         """"due_at":"2026-09-29 09:00:00","notes":null,"status":"overdue"}],"page":1,"page_size":100,"total":1}""",
                 )
                 else -> ok(
@@ -123,7 +123,7 @@ class PlantRepositoryTest {
         val result = (maintenance.forPlant("p1") as ApiResult.Success).value
 
         val schedule = result.schedules.single()
-        assertEquals("Rega", schedule.typeName)
+        assertEquals("Adubação", schedule.typeName)
         assertEquals(LocalDateTime.of(2026, 9, 29, 9, 0), schedule.dueAt)
         assertTrue(schedule.overdue)
         assertEquals(1, result.scheduleTotal)

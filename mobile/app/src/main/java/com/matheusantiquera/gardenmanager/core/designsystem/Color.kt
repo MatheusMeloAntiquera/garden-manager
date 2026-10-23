@@ -33,6 +33,10 @@ internal val LightColorScheme: ColorScheme = lightColorScheme(
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
     surfaceContainerHighest = Color(0xFFE7EDE4),
+    // Snackbar: fundo e texto do canvas; a ação (ex.: "Desfazer") usa a primária da paleta escura.
+    inverseSurface = Color(0xFF2B332E),
+    inverseOnSurface = Color(0xFFEEF2EC),
+    inversePrimary = Color(0xFF8FD3A8),
 )
 
 // Variante escura derivada da Musgo (ainda não desenhada no canvas).
@@ -62,6 +66,9 @@ internal val DarkColorScheme: ColorScheme = darkColorScheme(
     surfaceContainer = Color(0xFF17201A),
     surfaceContainerHigh = Color(0xFF1D2820),
     surfaceContainerHighest = Color(0xFF26332A),
+    inverseSurface = Color(0xFFE1E7DF),
+    inverseOnSurface = Color(0xFF17201A),
+    inversePrimary = Color(0xFF2E5E45),
 )
 
 /** Cores de estado das manutenções, que o Material 3 não tem. A "atrasada" usa `error`/`errorContainer`. */

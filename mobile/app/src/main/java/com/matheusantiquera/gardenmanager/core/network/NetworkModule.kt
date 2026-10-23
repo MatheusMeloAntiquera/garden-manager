@@ -7,6 +7,7 @@ import com.matheusantiquera.gardenmanager.data.environment.EnvironmentApi
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceApi
 import com.matheusantiquera.gardenmanager.data.plant.PlantApi
 import com.matheusantiquera.gardenmanager.data.species.SpeciesApi
+import com.matheusantiquera.gardenmanager.data.watering.WateringApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -91,4 +92,9 @@ object NetworkModule {
     @Singleton
     fun provideMaintenanceApi(@Named(AUTHENTICATED) client: OkHttpClient): MaintenanceApi =
         retrofit(client).create(MaintenanceApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideWateringApi(@Named(AUTHENTICATED) client: OkHttpClient): WateringApi =
+        retrofit(client).create(WateringApi::class.java)
 }

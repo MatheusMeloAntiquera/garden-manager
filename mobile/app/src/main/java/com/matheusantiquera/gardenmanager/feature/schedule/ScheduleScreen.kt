@@ -1,8 +1,6 @@
 package com.matheusantiquera.gardenmanager.feature.schedule
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,17 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,13 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +42,7 @@ import com.matheusantiquera.gardenmanager.R
 import com.matheusantiquera.gardenmanager.core.designsystem.EmptyState
 import com.matheusantiquera.gardenmanager.core.designsystem.LoadErrorState
 import com.matheusantiquera.gardenmanager.core.designsystem.LoadingState
+import com.matheusantiquera.gardenmanager.core.designsystem.PillTabs
 import com.matheusantiquera.gardenmanager.core.ui.ShowOneShotMessage
 import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
@@ -192,7 +182,11 @@ internal fun ScheduleContent(
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
-                    TabSwitch(tab = tab, onTabSelected = onTabSelected)
+                    PillTabs(
+                        options = listOf(stringResource(R.string.schedule_tab_pending), stringResource(R.string.schedule_tab_history)),
+                        selectedIndex = tab.ordinal,
+                        onSelect = { onTabSelected(AgendaTab.entries[it]) },
+                    )
                 }
             }
 
@@ -289,46 +283,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyContent(
                 val log = state.items[index]
                 LogRow(log = log, onClick = { onLogClick(log) }, modifier = Modifier.padding(horizontal = 20.dp))
             }
-        }
-    }
-}
-
-/** Seletor Pendentes / Histórico do canvas: duas metades numa pílula com contorno. */
-@Composable
-private fun TabSwitch(tab: AgendaTab, onTabSelected: (AgendaTab) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp)),
-    ) {
-        TabOption(text = stringResource(R.string.schedule_tab_pending), selected = tab == AgendaTab.Pending, modifier = Modifier.weight(1f)) {
-            onTabSelected(AgendaTab.Pending)
-        }
-        // A borda externa é única e acompanha o arredondamento da pílula; entre as metades fica só um divisor.
-        Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(MaterialTheme.colorScheme.outline))
-        TabOption(text = stringResource(R.string.schedule_tab_history), selected = tab == AgendaTab.History, modifier = Modifier.weight(1f)) {
-            onTabSelected(AgendaTab.History)
-        }
-    }
-}
-
-@Composable
-private fun TabOption(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxSize()
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            },
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(text = text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

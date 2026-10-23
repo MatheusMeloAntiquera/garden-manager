@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,15 +74,19 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.formatPerformedAt
 import com.matheusantiquera.gardenmanager.feature.maintenance.maintenanceTypeVisual
 import com.matheusantiquera.gardenmanager.feature.plant.PlantFormResult
 import com.matheusantiquera.gardenmanager.feature.plant.ShowPlantFormResult
+import com.matheusantiquera.gardenmanager.feature.watering.ShowWateringRegistered
+import com.matheusantiquera.gardenmanager.feature.watering.WaterIcon
+import com.matheusantiquera.gardenmanager.feature.watering.lastWatering
+import com.matheusantiquera.gardenmanager.feature.watering.plantLastWateringText
 import java.time.LocalDateTime
 
 /**
  * Detalhe da planta. [formResult] é o que o formulário de edição deixou ao voltar e [maintenanceResult]
  * o de um formulário de manutenção; a tela mostra a mensagem e chama [onFormResultShown] ou
  * [onMaintenanceResultShown] para limpá-lo. Registrar e Agendar abrem os formulários de manutenção; tocar
- * num agendamento abre as ações dele e tocar numa execução abre o detalhe ([onOpenLog]). Numa planta
- * arquivada não há Registrar nem Agendar, os agendamentos não abrem ações e o detalhe da execução é só
- * para leitura.
+ * num agendamento abre as ações dele e tocar numa execução abre o detalhe ([onOpenLog]). Regar registra a
+ * rega agora e a mensagem oferece Desfazer. Numa planta arquivada não há Regar, Registrar nem Agendar (só a
+ * última rega aparece), os agendamentos não abrem ações e o detalhe da execução é só para leitura.
  */
 @Composable
 fun PlantDetailScreen(
@@ -98,6 +105,7 @@ fun PlantDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions by viewModel.actions.state.collectAsStateWithLifecycle()
+    val watering by viewModel.watering.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Recarrega ao voltar dos formulários.
@@ -110,6 +118,13 @@ fun PlantDetailScreen(
     ShowMaintenanceResult(result = maintenanceResult, onShown = onMaintenanceResultShown, snackbarHostState = snackbarHostState)
     ShowMaintenanceResult(result = actions.deleted, onShown = viewModel.actions::clearDeleted, snackbarHostState = snackbarHostState)
     ShowOneShotMessage(message = actions.error?.asString(), onShown = viewModel.actions::clearError, snackbarHostState = snackbarHostState)
+    ShowWateringRegistered(
+        registered = watering.registered,
+        onShown = viewModel.watering::clearRegistered,
+        onUndo = viewModel.watering::undo,
+        snackbarHostState = snackbarHostState,
+    )
+    ShowOneShotMessage(message = watering.error?.asString(), onShown = viewModel.watering::clearError, snackbarHostState = snackbarHostState)
 
     // Sem a barra inferior, a tela cuida da barra de navegação do sistema.
     Box(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -122,6 +137,8 @@ fun PlantDetailScreen(
             onSchedule = onSchedule,
             onScheduleClick = viewModel::onScheduleClick,
             onLogClick = { log -> onOpenLog(log, (state as? PlantDetailUiState.Loaded)?.plant?.active == false) },
+            isWatering = watering.watering.isNotEmpty(),
+            onWater = viewModel::onWater,
         )
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -147,6 +164,8 @@ internal fun PlantDetailContent(
     onSchedule: () -> Unit,
     onScheduleClick: (MaintenanceSchedule) -> Unit,
     onLogClick: (MaintenanceLog) -> Unit,
+    isWatering: Boolean,
+    onWater: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -188,6 +207,8 @@ internal fun PlantDetailContent(
                 onSchedule = onSchedule,
                 onScheduleClick = onScheduleClick,
                 onLogClick = onLogClick,
+                isWatering = isWatering,
+                onWater = onWater,
             )
         }
     }
@@ -200,6 +221,8 @@ private fun Details(
     onSchedule: () -> Unit,
     onScheduleClick: (MaintenanceSchedule) -> Unit,
     onLogClick: (MaintenanceLog) -> Unit,
+    isWatering: Boolean,
+    onWater: () -> Unit,
 ) {
     val plant = state.plant
     Column(
@@ -236,11 +259,56 @@ private fun Details(
             }
         }
 
-        // Planta arquivada não recebe manutenção nova nem mexe nas que já tem: só leitura.
+        // Planta arquivada não recebe rega nem manutenção nova e não mexe nas que já tem: só leitura.
+        WateringRow(lastWateredAt = state.lastWateredAt, onWater = onWater.takeIf { plant.active }, isWatering = isWatering)
+
         if (plant.active) MaintenanceButtons(onRegister = onRegister, onSchedule = onSchedule)
 
         SchedulesSection(schedules = state.maintenance.schedules, onScheduleClick = onScheduleClick.takeIf { plant.active })
         HistorySection(logs = state.maintenance.logs, onLogClick = onLogClick)
+    }
+}
+
+/** Última rega da planta e, se ela estiver ativa ([onWater] não nulo), o botão Regar. */
+@Composable
+private fun WateringRow(lastWateredAt: LocalDateTime?, onWater: (() -> Unit)?, isWatering: Boolean) {
+    val colors = GardenTheme.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            WaterIcon()
+            Text(
+                text = plantLastWateringText(lastWatering(lastWateredAt)),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            onWater?.let {
+                Button(
+                    onClick = it,
+                    enabled = !isWatering,
+                    modifier = Modifier.height(40.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.waterContainer, contentColor = colors.water),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                ) {
+                    if (isWatering) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.water)
+                    } else {
+                        Icon(painter = painterResource(R.drawable.ic_water), contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    Text(text = stringResource(R.string.watering_action_water), modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
 
@@ -439,16 +507,17 @@ private fun PlantDetailPreview() {
                 species = Species("s1", "Monstera deliciosa", "Araceae", SpeciesCategory.Foliage, "Costela-de-adão"),
                 maintenance = PlantMaintenance(
                     schedules = listOf(
-                        MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Rega", now.minusDays(2), overdue = true),
+                        MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Poda", now.minusDays(2), overdue = true),
                         MaintenanceSchedule("m2", "p1", "Monstrinha", "t2", "Adubação", now.plusDays(12).toLocalDate().atStartOfDay(), overdue = false),
                     ),
                     scheduleTotal = 2,
                     logs = listOf(
-                        MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Rega", now.minusDays(9)),
+                        MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Adubação", now.minusDays(9)),
                         MaintenanceLog("l2", "p1", "Monstrinha", "t3", "Poda", now.minusDays(21)),
                     ),
                     logTotal = 2,
                 ),
+                lastWateredAt = now.minusDays(3),
             ),
             onBack = {},
             onEdit = {},
@@ -457,6 +526,8 @@ private fun PlantDetailPreview() {
             onSchedule = {},
             onScheduleClick = {},
             onLogClick = {},
+            isWatering = false,
+            onWater = {},
         )
     }
 }

@@ -19,7 +19,7 @@ e o `canvas.json` guarda a posição e o título de cada tela no canvas.
 | Texto | `#18211B` | Títulos e corpo |
 | Texto secundário | `#4E5B52` | Legendas, rótulos |
 | Contorno | `#C3CCC2` | Bordas de campos |
-| Água | `#2F5F8A` / `#D8E6F3` | Rega |
+| Água | `#2F5F8A` / `#D8E6F3` | Regas |
 | Pendente | `#8A5A00` / `#FBE8C4` | Manutenção que vence em breve |
 | Atrasada | `#A1281F` / `#F9DEDA` | Prazo vencido, ações de exclusão |
 

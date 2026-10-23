@@ -46,7 +46,7 @@ class ScheduleFormViewModelTest {
     private val clock = Clock.fixed(Instant.parse("2026-10-07T13:20:00Z"), ZoneOffset.UTC)
 
     private val plant = Plant("p1", "Monstrinha", "Monstrinha", null, true, null, null)
-    private val rega = MaintenanceType("t1", "Rega")
+    private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
         "m1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 12, 17, 30), overdue = false, notes = "Tesoura limpa",
@@ -56,7 +56,7 @@ class ScheduleFormViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         coEvery { plantRepository.get("p1") } returns ApiResult.Success(plant)
-        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(rega, poda))
+        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(adubacao, poda))
         coEvery { maintenanceRepository.getSchedule("m1") } returns ApiResult.Success(schedule)
     }
 
@@ -75,7 +75,7 @@ class ScheduleFormViewModelTest {
         assertFalse(state.isEditing)
         assertFalse(state.isLoading)
         assertEquals("Monstrinha", state.plantName)
-        assertEquals(listOf(rega, poda), state.types)
+        assertEquals(listOf(adubacao, poda), state.types)
         assertNull(state.typeId)
         assertEquals(LocalDate.of(2026, 10, 8), state.date)
         assertEquals(LocalTime.of(8, 0), state.time)
@@ -98,11 +98,11 @@ class ScheduleFormViewModelTest {
         val viewModel = viewModel()
         assertEquals(UiText.Resource(R.string.error_network), viewModel.uiState.value.loadError)
 
-        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(rega))
+        coEvery { maintenanceRepository.types() } returns ApiResult.Success(listOf(adubacao))
         viewModel.load()
 
         assertNull(viewModel.uiState.value.loadError)
-        assertEquals(listOf(rega), viewModel.uiState.value.types)
+        assertEquals(listOf(adubacao), viewModel.uiState.value.types)
     }
 
     @Test
@@ -144,7 +144,7 @@ class ScheduleFormViewModelTest {
         viewModel.onTypeChange("t1")
         viewModel.onDateChange(LocalDate.of(2026, 10, 10))
         viewModel.onTimeChange(LocalTime.of(9, 15))
-        viewModel.onNotesChange("  Meio litro ")
+        viewModel.onNotesChange("  Adubo diluído ")
 
         viewModel.events.test {
             viewModel.onSave()
@@ -152,7 +152,7 @@ class ScheduleFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Meio litro"))
+            maintenanceRepository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Adubo diluído"))
         }
     }
 

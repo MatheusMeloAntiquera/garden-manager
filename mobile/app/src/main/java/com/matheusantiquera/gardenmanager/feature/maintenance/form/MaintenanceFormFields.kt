@@ -68,8 +68,9 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 
 /**
- * Estrutura dos formulários de manutenção: cabeçalho, carregamento, campos rolando, Cancelar e Salvar, e a
- * janela "Salvando…". Os campos de cada formulário entram em [fields].
+ * Estrutura dos formulários de manutenção e de rega: cabeçalho, carregamento, campos rolando, Cancelar e
+ * Salvar, e a janela "Salvando…". Os campos de cada formulário entram em [fields]; [footer] fica abaixo dos
+ * botões (o Excluir da edição de rega).
  */
 @Composable
 internal fun MaintenanceFormLayout(
@@ -82,6 +83,7 @@ internal fun MaintenanceFormLayout(
     onRetryLoad: () -> Unit,
     onSave: () -> Unit,
     error: UiText?,
+    footer: @Composable ColumnScope.() -> Unit = {},
     fields: @Composable ColumnScope.() -> Unit,
 ) {
     // Sem a barra inferior, a tela cuida das barras do sistema e do teclado.
@@ -115,6 +117,8 @@ internal fun MaintenanceFormLayout(
                     SecondaryButton(text = stringResource(R.string.action_cancel), onClick = onClose, modifier = Modifier.weight(1f), enabled = !isSaving)
                     PrimaryButton(text = stringResource(R.string.action_save), onClick = onSave, modifier = Modifier.weight(1f), loading = isSaving)
                 }
+
+                footer()
             }
         }
     }

@@ -23,6 +23,9 @@ data object PlantsRoute
 data object ScheduleRoute
 
 @Serializable
+data object WateringRoute
+
+@Serializable
 data object ProfileRoute
 
 // Telas secundárias, abertas a partir das abas.
@@ -58,6 +61,10 @@ data class LogDetailRoute(val id: String, val readOnly: Boolean = false)
 @Serializable
 data class LogFormRoute(val plantId: String, val id: String? = null, val scheduleId: String? = null)
 
+/** Edição de uma rega: data e hora, e a exclusão. */
+@Serializable
+data class WateringFormRoute(val id: String)
+
 /** Busca no catálogo de espécies. [selectedId] é a espécie atual da planta, marcada na lista. */
 @Serializable
 data class SpeciesPickerRoute(val selectedId: String? = null)
@@ -71,5 +78,6 @@ enum class TopLevelDestination(
     Environments(EnvironmentsRoute, R.string.nav_environments, R.drawable.ic_home),
     Plants(PlantsRoute, R.string.nav_plants, R.drawable.ic_leaf),
     Schedule(ScheduleRoute, R.string.nav_schedule, R.drawable.ic_calendar),
+    Watering(WateringRoute, R.string.nav_watering, R.drawable.ic_water),
     Profile(ProfileRoute, R.string.nav_profile, R.drawable.ic_person),
 }

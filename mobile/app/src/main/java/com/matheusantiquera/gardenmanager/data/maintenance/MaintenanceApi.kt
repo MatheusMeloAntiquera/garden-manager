@@ -12,7 +12,7 @@ import retrofit2.http.Query
 
 /** Rotas de manutenção. Todas exigem o access token. */
 interface MaintenanceApi {
-    /** Catálogo de tipos (Rega, Poda...), ordenado por nome e sem paginação. */
+    /** Catálogo de tipos (Adubação, Poda...), ordenado por nome e sem paginação. */
     @GET("maintenance-types")
     suspend fun types(): MaintenanceTypeListResponse
 

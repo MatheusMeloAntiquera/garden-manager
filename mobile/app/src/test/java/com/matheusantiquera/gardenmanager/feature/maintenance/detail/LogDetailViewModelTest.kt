@@ -32,7 +32,7 @@ class LogDetailViewModelTest {
 
     private val repository = mockk<MaintenanceRepository>()
     private val log = MaintenanceLog(
-        "l1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 7, 8, 40), fromSchedule = true, notes = "Meio litro",
+        "l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 40), fromSchedule = true, notes = "Adubo diluído",
     )
 
     @Before

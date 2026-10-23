@@ -25,8 +25,8 @@ import org.junit.Test
 class MaintenanceActionsTest {
 
     private val repository = mockk<MaintenanceRepository>()
-    private val schedule = MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
-    private val log = MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Rega", LocalDateTime.of(2026, 10, 7, 8, 0))
+    private val schedule = MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
+    private val log = MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
 
     private var deletedCalls = 0
 
