@@ -1,0 +1,35 @@
+name: backend-ci
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "deploy/**"
+      - ".github/workflows/backend-*.yml"
+  push:
+    branches-ignore:
+      - master
+    paths:
+      - "backend/**"
+      - "deploy/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - run: go vet ./...
+      - run: go test ./...
+      - run: make build-lambda

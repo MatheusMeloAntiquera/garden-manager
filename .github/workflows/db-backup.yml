@@ -1,0 +1,38 @@
+name: db-backup
+
+on:
+  schedule:
+    # 06:00 UTC = 03:00 em Brasília.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  backup:
+    # Só roda depois que a infra existir e as variáveis estiverem cadastradas.
+    if: vars.AWS_BACKUP_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_BACKUP_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # pg_dump da mesma versão major do banco (18), via imagem oficial.
+      - name: Dump
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          docker run --rm -e DATABASE_URL postgres:18-alpine \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL"' \
+            > garden-manager.dump
+          test -s garden-manager.dump
+
+      - name: Envia para o S3
+        run: |
+          aws s3 cp garden-manager.dump \
+            "s3://${{ vars.BACKUPS_BUCKET }}/daily/garden-manager-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
