@@ -64,6 +64,17 @@ jobs:
           DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: go run ./cmd/migrate up
 
+      # Uma stack cuja primeira criação falhou fica em ROLLBACK_COMPLETE e não
+      # aceita update: apaga para o sam deploy criar de novo.
+      - name: Limpa stack em ROLLBACK_COMPLETE
+        run: |
+          status=$(aws cloudformation describe-stacks --stack-name garden-manager \
+            --query "Stacks[0].StackStatus" --output text 2>/dev/null || true)
+          if [ "$status" = "ROLLBACK_COMPLETE" ]; then
+            aws cloudformation delete-stack --stack-name garden-manager
+            aws cloudformation wait stack-delete-complete --stack-name garden-manager
+          fi
+
       - name: Deploy
         working-directory: deploy
         env:

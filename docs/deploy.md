@@ -77,6 +77,8 @@ Faça tudo isto **antes de criar qualquer recurso**.
    - em alguns minutos o certificado fica *Issued* e a stack termina.
 3. Anote as saídas (*Outputs*) da stack. Elas viram variáveis do GitHub no próximo passo.
 
+Quando o `deploy/bootstrap.yaml` mudar, atualize a stack: selecione `garden-manager-bootstrap`, clique em *Update → Replace existing template*, envie o arquivo novo e mantenha os parâmetros.
+
 ## 4. Variáveis e secrets do GitHub
 
 Em *Settings → Secrets and variables → Actions* do repositório:
