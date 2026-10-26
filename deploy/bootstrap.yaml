@@ -153,6 +153,14 @@ Resources:
                   - acm:DescribeCertificate
                   - acm:ListCertificates
                 Resource: "*"
+              # O domínio customizado do API Gateway exige a service-linked
+              # role AWSServiceRoleForAPIGateway, criada no primeiro uso.
+              - Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/ops.apigateway.amazonaws.com/AWSServiceRoleForAPIGateway
+                Condition:
+                  StringEquals:
+                    iam:AWSServiceName: ops.apigateway.amazonaws.com
 
   BackupRole:
     Type: AWS::IAM::Role
