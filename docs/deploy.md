@@ -143,7 +143,7 @@ Para testar uma migration arriscada, crie um *branch* do banco no Neon e rode-a 
 
 ### Rollback do código
 
-Rode de novo o workflow `backend-deploy` a partir do commit anterior: faça `git revert` e push no `master`. Migrations não são desfeitas automaticamente. Se for preciso, rode o `down` manualmente com o container `migrate/migrate:v4.17.1`.
+Rode de novo o workflow `backend-deploy` a partir do commit anterior: faça `git revert` e push no `master`. Migrations não são desfeitas automaticamente. Se for preciso, desfaça a última migration manualmente, de dentro de `backend/`: `DATABASE_URL="<connection string do Neon>" go run ./cmd/migrate down`. Use `version` no lugar de `down` para ver a versão atual do banco.
 
 ### Backups
 
