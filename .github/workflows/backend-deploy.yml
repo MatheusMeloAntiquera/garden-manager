@@ -55,12 +55,15 @@ jobs:
 
       # As migrations rodam antes do código novo: precisam ser compatíveis
       # com a versão da API que ainda está no ar.
+      # O scheme pgx5:// troca o driver lib/pq pelo pgx, o mesmo da API: o
+      # lib/pq recusa o SCRAM do Neon ("invalid SCRAM-SHA-256 iteration count").
       - name: Migrations
         env:
           DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
+          migrate_url=$(printf '%s' "$DATABASE_URL" | sed -E 's#^postgres(ql)?://#pgx5://#')
           docker run --rm -v "$PWD/backend/migrations:/migrations" \
-            migrate/migrate:v4.17.1 -path=/migrations -database "$DATABASE_URL" up
+            migrate/migrate:v4.17.1 -path=/migrations -database "$migrate_url" up
 
       - name: Deploy
         working-directory: deploy
