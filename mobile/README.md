@@ -87,7 +87,42 @@ Você também pode passar `-PapiBaseUrl=...` ao `./gradlew assembleDebug`. Se o 
 
 Se o `JAVA_HOME` do seu sistema for anterior ao JDK 17, aponte-o para o JDK do Android Studio antes de rodar o `./gradlew`.
 
-No build de **debug**, a API é `http://localhost:8080/api/v1/`, a menos que você configure outra URL (HTTP sem TLS é liberado só no debug). A URL do build de **release** está como placeholder em `app/build.gradle.kts` e precisa ser trocada quando a API for publicada.
+No build de **debug**, a API é `http://localhost:8080/api/v1/`, a menos que você configure outra URL (HTTP sem TLS é liberado só no debug).
+
+## Release
+
+O build de release usa a API publicada (veja [docs/deploy.md](../docs/deploy.md)) e só aceita HTTPS. A URL fica numa propriedade separada da de debug, em `mobile/local.properties`:
+
+```properties
+releaseApiBaseUrl=https://api.seudominio.com.br/api/v1/
+```
+
+Você também pode passar `-PreleaseApiBaseUrl=...` ao Gradle. Sem ela, o build de release falha.
+
+### Assinatura
+
+1. Gere o keystore uma única vez e guarde-o fora do repositório (perder o arquivo ou a senha impede publicar atualizações do app):
+
+   ```bash
+   keytool -genkeypair -v -keystore garden-manager-release.jks -alias garden-manager -keyalg RSA -keysize 4096 -validity 10000
+   ```
+
+2. Crie `mobile/keystore.properties` (fora do git), com o caminho relativo à pasta `mobile/` ou absoluto:
+
+   ```properties
+   storeFile=../../keys/garden-manager-release.jks
+   storePassword=...
+   keyAlias=garden-manager
+   keyPassword=...
+   ```
+
+3. Gere o APK assinado, em `app/build/outputs/apk/release/app-release.apk` (ou o AAB da Play Store com `bundleRelease`):
+
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+Sem o `keystore.properties`, o release sai sem assinatura e não instala no celular.
 
 ## Testes
 

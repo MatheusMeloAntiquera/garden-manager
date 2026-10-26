@@ -1,0 +1,89 @@
+name: backend-deploy
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "backend/**"
+      - "deploy/**"
+      - ".github/workflows/backend-deploy.yml"
+  workflow_dispatch:
+
+# Um deploy por vez; um novo push espera o anterior terminar.
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    # Só roda depois que a infra existir e as variáveis estiverem cadastradas.
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Testes
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build
+        working-directory: deploy
+        run: sam build
+
+      # As migrations rodam antes do código novo: precisam ser compatíveis
+      # com a versão da API que ainda está no ar.
+      - name: Migrations
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          docker run --rm -v "$PWD/backend/migrations:/migrations" \
+            migrate/migrate:v4.17.1 -path=/migrations -database "$DATABASE_URL" up
+
+      - name: Deploy
+        working-directory: deploy
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          sam deploy \
+            --s3-bucket "${{ vars.ARTIFACTS_BUCKET }}" \
+            --parameter-overrides \
+              "ApiDomainName=${{ vars.API_DOMAIN }}" \
+              "CertificateArn=${{ vars.CERTIFICATE_ARN }}" \
+              "DatabaseUrl=\"$DATABASE_URL\"" \
+              "JwtSecret=\"$JWT_SECRET\""
+
+      # Usa a URL padrão do API Gateway, que funciona mesmo antes do CNAME.
+      - name: Smoke test
+        run: |
+          api_url=$(aws cloudformation describe-stacks --stack-name garden-manager \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+          for i in 1 2 3 4 5; do
+            if curl -fsS "$api_url/healthz"; then exit 0; fi
+            sleep 5
+          done
+          echo "healthz não respondeu 200 em $api_url" >&2
+          exit 1

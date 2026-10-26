@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Garden Manager - API no Lambda atrás de um API Gateway HTTP API com
+  domínio próprio, e o kill-switch que desliga a API quando o budget estoura.
+  Publicado pelo workflow backend-deploy. Veja docs/deploy.md.
+
+Parameters:
+  ApiDomainName:
+    Type: String
+    Description: Domínio da API, por exemplo api.meudominio.com.br.
+  CertificateArn:
+    Type: String
+    Description: Certificado ACM do domínio (saída CertificateArn do bootstrap).
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Connection string do Neon (endpoint direto, sslmode=require).
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Segredo de assinatura dos access tokens.
+  AppTimezone:
+    Type: String
+    Default: America/Sao_Paulo
+
+Resources:
+  GardenApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: GardenApiLogGroup
+    Metadata:
+      # O sam build chama `make build-GardenApiFunction` em backend/.
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      CodeUri: ../backend
+      Handler: bootstrap
+      Runtime: provided.al2023
+      Architectures:
+        - arm64
+      # 512 MB dá CPU suficiente para o argon2 (64 MiB por hash) responder
+      # rápido no login e no cadastro.
+      MemorySize: 512
+      Timeout: 10
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+          JWT_SECRET: !Ref JwtSecret
+          APP_TIMEZONE: !Ref AppTimezone
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+
+  GardenApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 14
+
+  # O throttling limita o custo mesmo sob tráfego anormal.
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+
+  ApiDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref ApiDomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref CertificateArn
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: HttpApiApiGatewayDefaultStage
+    Properties:
+      ApiId: !Ref HttpApi
+      DomainName: !Ref ApiDomain
+      Stage: $default
+
+  # Recebe o alerta de 100% do budget mensal (configurado no console).
+  BillingAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${AWS::StackName}-billing-alerts
+
+  BillingAlertsTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref BillingAlertsTopic
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref BillingAlertsTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  # Zera a concorrência da API: o Lambda passa a recusar invocações e a API
+  # responde erro até alguém reverter (docs/deploy.md, "Kill-switch").
+  KillSwitchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-kill-switch
+      Runtime: python3.13
+      Handler: index.handler
+      Architectures:
+        - arm64
+      MemorySize: 128
+      Timeout: 10
+      Environment:
+        Variables:
+          TARGET_FUNCTION: !Ref GardenApiFunction
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: lambda:PutFunctionConcurrency
+              Resource: !GetAtt GardenApiFunction.Arn
+      Events:
+        BudgetAlert:
+          Type: SNS
+          Properties:
+            Topic: !Ref BillingAlertsTopic
+      InlineCode: |
+        import os
+
+        import boto3
+
+
+        def handler(event, context):
+            target = os.environ["TARGET_FUNCTION"]
+            boto3.client("lambda").put_function_concurrency(
+                FunctionName=target,
+                ReservedConcurrentExecutions=0,
+            )
+            print(f"kill-switch: concorrência de {target} zerada")
+
+Outputs:
+  ApiDomainTarget:
+    Description: Destino do CNAME de ApiDomainName no Registro.br.
+    Value: !GetAtt ApiDomain.RegionalDomainName
+  ApiUrl:
+    Description: URL padrão do API Gateway (funciona antes do DNS).
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  BillingAlertsTopicArn:
+    Description: Tópico SNS a assinar no alerta de 100% do budget.
+    Value: !Ref BillingAlertsTopic
