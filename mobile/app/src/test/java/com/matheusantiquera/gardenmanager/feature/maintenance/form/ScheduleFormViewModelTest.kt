@@ -49,7 +49,8 @@ class ScheduleFormViewModelTest {
     private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
-        "m1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 12, 17, 30), overdue = false, notes = "Tesoura limpa",
+        "m1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 12, 17, 30), overdue = false,
+        name = "Poda de limpeza", notes = "Tesoura limpa",
     )
 
     @Before
@@ -82,13 +83,14 @@ class ScheduleFormViewModelTest {
     }
 
     @Test
-    fun `edicao carrega tipo, prazo e observacoes do agendamento`() {
+    fun `edicao carrega tipo, prazo, nome e observacoes do agendamento`() {
         val state = viewModel(ScheduleFormViewModel.ARG_ID to "m1").uiState.value
 
         assertTrue(state.isEditing)
         assertEquals("t2", state.typeId)
         assertEquals(LocalDate.of(2026, 10, 12), state.date)
         assertEquals(LocalTime.of(17, 30), state.time)
+        assertEquals("Poda de limpeza", state.name)
         assertEquals("Tesoura limpa", state.notes)
     }
 
@@ -128,6 +130,18 @@ class ScheduleFormViewModelTest {
     }
 
     @Test
+    fun `nome grande demais mostra erro`() {
+        val viewModel = viewModel()
+        viewModel.onTypeChange("t1")
+        viewModel.onNameChange("a".repeat(101))
+
+        viewModel.onSave()
+
+        assertEquals(UiText.Resource(R.string.validation_maintenance_name_too_long), viewModel.uiState.value.nameError)
+        coVerify(exactly = 0) { maintenanceRepository.createSchedule(any()) }
+    }
+
+    @Test
     fun `escolher o tipo limpa o erro dele`() {
         val viewModel = viewModel()
         viewModel.onSave()
@@ -144,6 +158,7 @@ class ScheduleFormViewModelTest {
         viewModel.onTypeChange("t1")
         viewModel.onDateChange(LocalDate.of(2026, 10, 10))
         viewModel.onTimeChange(LocalTime.of(9, 15))
+        viewModel.onNameChange("  Adubação orgânica ")
         viewModel.onNotesChange("  Adubo diluído ")
 
         viewModel.events.test {
@@ -152,7 +167,7 @@ class ScheduleFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Adubo diluído"))
+            maintenanceRepository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Adubação orgânica", "Adubo diluído"))
         }
     }
 
@@ -166,7 +181,7 @@ class ScheduleFormViewModelTest {
             assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.ScheduleUpdated), awaitItem())
         }
 
-        coVerify { maintenanceRepository.updateSchedule("m1", ScheduleInput("p1", "t2", LocalDateTime.of(2026, 10, 12, 17, 30), "Tesoura limpa")) }
+        coVerify { maintenanceRepository.updateSchedule("m1", ScheduleInput("p1", "t2", LocalDateTime.of(2026, 10, 12, 17, 30), "Poda de limpeza", "Tesoura limpa")) }
     }
 
     @Test

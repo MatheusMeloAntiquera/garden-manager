@@ -84,8 +84,8 @@ class MaintenanceRepository @Inject constructor(
     suspend fun getLog(id: String): ApiResult<MaintenanceLog> = apiCall { api.log(id).toLog() }
 
     /**
-     * Registra uma execução. Com scheduleId, a API a vincula ao agendamento e o exclui. Observações em
-     * branco não são enviadas: nesse caso a API herda as do agendamento.
+     * Registra uma execução. Com scheduleId, a API a vincula ao agendamento e o exclui. Nome e
+     * observações em branco não são enviados: nesse caso a API herda os do agendamento.
      */
     suspend fun createLog(input: LogInput): ApiResult<MaintenanceLog> = apiCall {
         val request = CreateLogRequest(
@@ -93,17 +93,19 @@ class MaintenanceRepository @Inject constructor(
             typeId = input.typeId,
             scheduleId = input.scheduleId,
             performedAt = formatMaintenanceDateTime(input.performedAt),
+            name = input.name,
             notes = input.notes,
         )
         api.createLog(request).toLog()
     }
 
-    /** Substitui planta, tipo, data e observações da execução. */
+    /** Substitui planta, tipo, data, nome e observações da execução. */
     suspend fun updateLog(id: String, input: LogInput): ApiResult<MaintenanceLog> = apiCall {
         val request = UpdateLogRequest(
             plantId = input.plantId,
             typeId = input.typeId,
             performedAt = formatMaintenanceDateTime(input.performedAt),
+            name = input.name,
             notes = input.notes,
         )
         api.updateLog(id, request).toLog()
@@ -118,6 +120,7 @@ class MaintenanceRepository @Inject constructor(
         plantId = plantId,
         typeId = typeId,
         dueAt = formatMaintenanceDateTime(dueAt),
+        name = name,
         notes = notes,
     )
 }

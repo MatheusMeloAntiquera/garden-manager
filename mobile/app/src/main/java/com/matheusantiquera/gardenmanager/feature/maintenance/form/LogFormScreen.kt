@@ -65,6 +65,16 @@ fun LogFormScreen(
             errorText = state.typeError?.asString(),
         )
 
+        GardenTextField(
+            value = state.name,
+            onValueChange = viewModel::onNameChange,
+            label = stringResource(R.string.field_maintenance_name),
+            placeholder = stringResource(R.string.field_maintenance_name_placeholder),
+            errorText = state.nameError?.asString(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            enabled = !state.isSaving,
+        )
+
         DateTimeFields(
             date = state.date,
             time = state.time,

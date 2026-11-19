@@ -551,7 +551,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-schedules",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"notes\": \"Adubo líquido diluído\"\n}"
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Adubo líquido diluído\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -634,7 +634,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-schedules/{{ _.maintenance_schedule_id }}",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-06 08:00:00\",\n  \"notes\": \"Remarcado\"\n}"
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-06 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Remarcado\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -679,7 +679,7 @@
       "_type": "request",
       "parentId": "fld_maintenances",
       "name": "Create Maintenance Log (from schedule)",
-      "description": "Registra a execução de um agendamento, que é excluído. plant_id, type_id e notes omitidos são herdados dele; created_from_schedule volta true. Repetir com o mesmo agendamento responde 422, pois ele não existe mais.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
+      "description": "Registra a execução de um agendamento, que é excluído. plant_id, type_id, name e notes omitidos são herdados dele; created_from_schedule volta true. Repetir com o mesmo agendamento responde 422, pois ele não existe mais.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
       "method": "POST",
       "url": "{{ _.base_url }}/api/v1/maintenance-logs",
       "body": {
@@ -712,7 +712,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-logs",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"notes\": \"Poda das folhas secas\"\n}"
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Poda das folhas secas\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -794,7 +794,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-logs/{{ _.maintenance_log_id }}",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 09:00:00\",\n  \"notes\": \"Atrasou um pouco\"\n}"
+        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 09:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Atrasou um pouco\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },

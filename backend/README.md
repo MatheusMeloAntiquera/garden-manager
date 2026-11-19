@@ -270,14 +270,17 @@ Catálogo **somente leitura**, carregado pela migration `000009_seed_maintenance
 | `plant_id` | obrigatório; precisa ser uma planta do próprio usuário e, ao criar, **ativa** (planta arquivada responde `422`) |
 | `type_id` | obrigatório; precisa existir em `/maintenance-types` |
 | `due_at` | obrigatório; prazo para execução (`AAAA-MM-DD HH:mm:ss`) |
+| `name` | opcional, até 100 caracteres; em branco vira `null`. Serve para distinguir manutenções do mesmo tipo (ex.: "Adubação orgânica") |
 | `notes` | opcional, até 2000 caracteres; em branco vira `null` |
+
+Como o PUT substitui o recurso inteiro, omitir `name` ou `notes` nele os limpa.
 
 A resposta traz `status`, calculado na hora da consulta: `overdue` se o prazo já venceu, senão `pending`.
 
 Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `status` (`pending` ou `overdue`), `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `due_from` e `due_to` (intervalo do prazo, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Adubação" }, "due_at": "2026-10-05 08:00:00", "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Adubação" }, "due_at": "2026-10-05 08:00:00", "name": null, "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Execuções
@@ -287,7 +290,7 @@ Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `stat
 | POST | `/api/v1/maintenance-logs` | Registra uma execução (`201`); com `schedule_id`, exclui o agendamento |
 | GET | `/api/v1/maintenance-logs` | Lista as execuções do usuário, da mais recente para a mais antiga |
 | GET | `/api/v1/maintenance-logs/{id}` | Retorna uma execução |
-| PUT | `/api/v1/maintenance-logs/{id}` | Substitui planta, tipo, data de execução e observações |
+| PUT | `/api/v1/maintenance-logs/{id}` | Substitui planta, tipo, data de execução, nome e observações |
 | DELETE | `/api/v1/maintenance-logs/{id}` | Exclui a execução (`204`) |
 
 | Campo | Regras |
@@ -296,6 +299,7 @@ Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `stat
 | `plant_id` | obrigatório sem `schedule_id`; com ele, pode ser omitido (é herdado do agendamento) ou precisa ser igual ao dele |
 | `type_id` | mesma regra de `plant_id` |
 | `performed_at` | obrigatório; data da execução (`AAAA-MM-DD HH:mm:ss`), não pode estar no futuro |
+| `name` | opcional, até 100 caracteres; em branco vira `null`. Com `schedule_id` e sem `name`, herda o nome do agendamento |
 | `notes` | opcional, até 2000 caracteres; em branco vira `null`. Com `schedule_id` e sem `notes`, herda as observações do agendamento |
 
 A resposta traz `created_from_schedule` (**criado por agendamento**), definido pela API: `true` quando a execução foi criada com `schedule_id`. Ele só é definido na criação: o PUT não aceita `schedule_id` e mantém o valor.
@@ -309,7 +313,7 @@ Planta arquivada não recebe agendamentos nem execuções novas, mas o que ela j
 Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `performed_from` e `performed_to` (intervalo da execução, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Poda" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Poda" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "name": null, "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Manutenções de uma planta
@@ -424,7 +428,7 @@ curl -X DELETE http://localhost:8080/api/v1/plants/<id>   -H "Authorization: Bea
 curl http://localhost:8080/api/v1/maintenance-types   -H "Authorization: Bearer <access_token>"
 
 # Agendar uma manutenção
-curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-05 08:00:00","notes":"Adubo líquido diluído"}'
+curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-05 08:00:00","name":"Adubação orgânica","notes":"Adubo líquido diluído"}'
 
 # Listar agendamentos atrasados
 curl "http://localhost:8080/api/v1/maintenance-schedules?status=overdue"   -H "Authorization: Bearer <access_token>"

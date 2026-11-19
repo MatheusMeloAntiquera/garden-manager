@@ -317,7 +317,10 @@
     <string name="schedule_form_time">Hora</string>
     <string name="log_form_date">Data</string>
     <string name="log_form_time">Hora</string>
+    <string name="field_maintenance_name">Nome (opcional)</string>
+    <string name="field_maintenance_name_placeholder">Ex.: Adubação orgânica</string>
     <string name="field_maintenance_notes_placeholder">Ex.: Adubo líquido diluído</string>
+    <string name="validation_maintenance_name_too_long">O nome pode ter no máximo 100 caracteres.</string>
     <string name="validation_maintenance_type_required">Escolha o tipo de manutenção.</string>
     <string name="validation_maintenance_performed_in_future">A data e a hora não podem estar no futuro.</string>
 
