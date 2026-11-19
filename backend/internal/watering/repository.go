@@ -34,6 +34,11 @@ type Repository interface {
 	// Create grava a rega se a planta for do usuário; caso contrário, retorna
 	// ErrInvalidPlant.
 	Create(ctx context.Context, userID uuid.UUID, watering domain.Watering) (domain.Watering, error)
+	// CreateBatch grava, numa transação, uma rega em performedAt para cada
+	// planta de plantIDs (sem repetidos) e as devolve na mesma ordem, com o
+	// nome de exibição da planta. Nada é gravado se alguma planta não for do
+	// usuário (ErrInvalidPlant) ou estiver arquivada (ErrArchivedPlant).
+	CreateBatch(ctx context.Context, userID uuid.UUID, plantIDs []uuid.UUID, performedAt time.Time) ([]domain.Watering, error)
 	FindByID(ctx context.Context, userID, id uuid.UUID) (domain.Watering, error)
 	// List retorna uma página de regas do usuário, da mais recente para a mais
 	// antiga, e o total que atende aos filtros (ignorando a paginação).
@@ -94,6 +99,74 @@ func (r *postgresRepository) Create(ctx context.Context, userID uuid.UUID, water
 			return domain.Watering{}, ErrInvalidPlant
 		}
 		return domain.Watering{}, fmt.Errorf("inserindo rega: %w", err)
+	}
+
+	return created, nil
+}
+
+func (r *postgresRepository) CreateBatch(ctx context.Context, userID uuid.UUID, plantIDs []uuid.UUID, performedAt time.Time) ([]domain.Watering, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("iniciando transação: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // sem efeito depois do Commit
+
+	// Confere as plantas antes de gravar para devolver o erro certo. O FOR
+	// SHARE impede que uma delas seja arquivada ou excluída até o commit.
+	const checkQuery = `
+		SELECT count(*), count(*) FILTER (WHERE active)
+		FROM (
+			SELECT p.active FROM plants p
+			WHERE p.id = ANY($1) AND p.user_id = $2
+			FOR SHARE
+		) owned`
+
+	var found, active int
+	if err := tx.QueryRow(ctx, checkQuery, plantIDs, userID).Scan(&found, &active); err != nil {
+		return nil, fmt.Errorf("conferindo plantas das regas: %w", err)
+	}
+	switch {
+	case found < len(plantIDs):
+		return nil, ErrInvalidPlant
+	case active < found:
+		return nil, ErrArchivedPlant
+	}
+
+	// Insere todas de uma vez e devolve com o nome da planta, na ordem de
+	// plantIDs.
+	const insertQuery = `
+		WITH ids AS (
+			SELECT id, ord FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ord)
+		), w AS (
+			INSERT INTO waterings (plant_id, performed_at)
+			SELECT id, $2 FROM ids
+			RETURNING id, plant_id, performed_at, created_at, updated_at
+		)
+		SELECT ` + wateringColumns + `
+		FROM w ` + wateringJoins + `
+		JOIN ids ON ids.id = w.plant_id
+		ORDER BY ids.ord`
+
+	rows, err := tx.Query(ctx, insertQuery, plantIDs, performedAt)
+	if err != nil {
+		return nil, fmt.Errorf("inserindo regas: %w", err)
+	}
+	created := make([]domain.Watering, 0, len(plantIDs))
+	for rows.Next() {
+		watering, err := scanWatering(rows)
+		if err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("lendo rega inserida: %w", err)
+		}
+		created = append(created, watering)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("inserindo regas: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("confirmando transação: %w", err)
 	}
 
 	return created, nil

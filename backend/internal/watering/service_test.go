@@ -72,6 +72,31 @@ func (f *fakeRepo) Create(_ context.Context, userID uuid.UUID, w domain.Watering
 	return w, nil
 }
 
+func (f *fakeRepo) CreateBatch(_ context.Context, userID uuid.UUID, plantIDs []uuid.UUID, performedAt time.Time) ([]domain.Watering, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	// Confere tudo antes de gravar, como a transação do banco real.
+	for _, id := range plantIDs {
+		if p, ok := f.plants.byID[id]; !ok || p.UserID != userID {
+			return nil, ErrInvalidPlant
+		}
+	}
+	for _, id := range plantIDs {
+		if !f.plants.byID[id].Active {
+			return nil, ErrArchivedPlant
+		}
+	}
+
+	created := make([]domain.Watering, 0, len(plantIDs))
+	for _, id := range plantIDs {
+		w := domain.Watering{ID: uuid.New(), PlantID: id, PerformedAt: performedAt, CreatedAt: fixedNow, UpdatedAt: fixedNow}
+		f.waterings[w.ID] = w
+		created = append(created, f.hydrate(w))
+	}
+	return created, nil
+}
+
 func (f *fakeRepo) FindByID(_ context.Context, userID, id uuid.UUID) (domain.Watering, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -312,6 +337,112 @@ func TestCreateWithArchivedPlant(t *testing.T) {
 
 	if _, err := env.svc.Create(ctx, userID, CreateInput{PlantID: &plantID, PerformedAt: at(0)}); !errors.Is(err, ErrArchivedPlant) {
 		t.Errorf("esperava ErrArchivedPlant, obteve: %v", err)
+	}
+}
+
+func TestCreateBatch(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	userID := uuid.New()
+	samambaia := env.addPlant(userID, "Samambaia")
+	alecrim := env.addPlant(userID, "Alecrim")
+
+	batch, err := env.svc.CreateBatch(ctx, userID, CreateBatchInput{PlantIDs: []uuid.UUID{samambaia, alecrim}, PerformedAt: at(-time.Hour)})
+	if err != nil {
+		t.Fatalf("CreateBatch retornou erro: %v", err)
+	}
+
+	if len(batch.Data) != 2 {
+		t.Fatalf("esperava 2 regas, obteve %+v", batch.Data)
+	}
+	for i, want := range []struct {
+		id   uuid.UUID
+		name string
+	}{{samambaia, "Samambaia"}, {alecrim, "Alecrim"}} {
+		got := batch.Data[i]
+		if got.ID == uuid.Nil || got.Plant.ID != want.id || got.Plant.DisplayName != want.name {
+			t.Errorf("rega %d: esperava a planta %s na ordem enviada, obteve %+v", i, want.name, got)
+		}
+		if !got.PerformedAt.Equal(fixedNow.Add(-time.Hour)) {
+			t.Errorf("rega %d: esperava performed_at uma hora antes de agora, obteve %v", i, got.PerformedAt)
+		}
+	}
+
+	list, err := env.svc.List(ctx, userID, ListInput{})
+	if err != nil || list.Total != 2 {
+		t.Errorf("esperava as 2 regas gravadas, obteve total=%d err=%v", list.Total, err)
+	}
+}
+
+func TestCreateBatchValidation(t *testing.T) {
+	env := newTestEnv(t)
+	userID := uuid.New()
+	plantID := env.addPlant(userID, "Samambaia")
+
+	tooMany := make([]uuid.UUID, MaxBatchSize+1)
+	for i := range tooMany {
+		tooMany[i] = uuid.New()
+	}
+
+	tests := map[string]CreateBatchInput{
+		"sem plantas":     {PerformedAt: at(0)},
+		"lista vazia":     {PlantIDs: []uuid.UUID{}, PerformedAt: at(0)},
+		"planta repetida": {PlantIDs: []uuid.UUID{plantID, plantID}, PerformedAt: at(0)},
+		"acima do limite": {PlantIDs: tooMany, PerformedAt: at(0)},
+		"sem data":        {PlantIDs: []uuid.UUID{plantID}},
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := env.svc.CreateBatch(context.Background(), userID, input)
+			assertValidationError(t, err)
+		})
+	}
+}
+
+func TestCreateBatchInFuture(t *testing.T) {
+	env := newTestEnv(t)
+	userID := uuid.New()
+	plantID := env.addPlant(userID, "Samambaia")
+
+	_, err := env.svc.CreateBatch(context.Background(), userID, CreateBatchInput{PlantIDs: []uuid.UUID{plantID}, PerformedAt: at(time.Minute)})
+	if !errors.Is(err, ErrPerformedAtInFuture) {
+		t.Errorf("esperava ErrPerformedAtInFuture, obteve: %v", err)
+	}
+}
+
+func TestCreateBatchIsAllOrNothing(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	owner, other := uuid.New(), uuid.New()
+	valid := env.addPlant(owner, "Samambaia")
+	othersPlant := env.addPlant(other, "Alecrim")
+	archived := env.addPlant(owner, "Hortelã")
+	env.archivePlant(archived)
+
+	tests := []struct {
+		name    string
+		plantID uuid.UUID
+		want    error
+	}{
+		{name: "planta de outro usuário", plantID: othersPlant, want: ErrInvalidPlant},
+		{name: "planta inexistente", plantID: uuid.New(), want: ErrInvalidPlant},
+		{name: "planta arquivada", plantID: archived, want: ErrArchivedPlant},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := env.svc.CreateBatch(ctx, owner, CreateBatchInput{PlantIDs: []uuid.UUID{valid, tt.plantID}, PerformedAt: at(0)})
+			if !errors.Is(err, tt.want) {
+				t.Errorf("esperava %v, obteve: %v", tt.want, err)
+			}
+
+			// A planta válida também fica sem rega.
+			list, err := env.svc.List(ctx, owner, ListInput{})
+			if err != nil || list.Total != 0 {
+				t.Errorf("esperava nenhuma rega gravada, obteve total=%d err=%v", list.Total, err)
+			}
+		})
 	}
 }
 

@@ -930,6 +930,39 @@
       "settingFollowRedirects": "global"
     },
     {
+      "_id": "req_waterings_create_batch",
+      "_type": "request",
+      "parentId": "fld_waterings",
+      "name": "Create Waterings (batch)",
+      "description": "Registra a mesma rega para várias plantas, tudo ou nada. plant_ids (1 a 100, sem repetidos, todas plantas ativas do usuário) e performed_at são obrigatórios; performed_at não pode estar no futuro. Responde 201 com as regas criadas em data, na ordem de plant_ids.",
+      "method": "POST",
+      "url": "{{ _.base_url }}/api/v1/waterings/batch",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"performed_at\": \"2026-10-05 08:30:00\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{ _.access_token }}"
+        }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 1.5,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
       "_id": "req_waterings_list",
       "_type": "request",
       "parentId": "fld_waterings",
