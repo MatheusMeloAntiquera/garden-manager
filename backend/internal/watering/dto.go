@@ -16,6 +16,17 @@ type CreateInput struct {
 	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
 }
 
+// MaxBatchSize é o número máximo de plantas regadas de uma vez em
+// POST /waterings/batch.
+const MaxBatchSize = 100
+
+// CreateBatchInput é o corpo esperado por POST /waterings/batch: a mesma data
+// para todas as plantas, sem repetir planta.
+type CreateBatchInput struct {
+	PlantIDs    []uuid.UUID             `json:"plant_ids" validate:"required,min=1,max=100,unique"`
+	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
+}
+
 // UpdateInput é o corpo esperado por PUT /waterings/{id}. A planta da rega não
 // pode ser alterada; só a data.
 type UpdateInput struct {
@@ -75,6 +86,12 @@ type ListResponse struct {
 	Page     int                `json:"page"`
 	PageSize int                `json:"page_size"`
 	Total    int                `json:"total"`
+}
+
+// BatchResponse é o corpo retornado por POST /waterings/batch: as regas
+// criadas, na ordem de plant_ids.
+type BatchResponse struct {
+	Data []WateringResponse `json:"data"`
 }
 
 // PlantStatusResponse é a situação de rega de uma planta.

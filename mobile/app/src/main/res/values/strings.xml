@@ -367,4 +367,29 @@
     <string name="watering_deleting">Excluindo…</string>
     <string name="watering_delete_title">Excluir rega?</string>
     <string name="watering_delete_message">A rega de &lt;b&gt;%1$s&lt;/b&gt; em %2$s será removida do histórico. Essa ação não pode ser desfeita.</string>
+    <!-- Regar várias plantas de uma vez (modo seleção da aba Regas > Plantas). -->
+    <string name="watering_select">Selecionar</string>
+    <string name="watering_select_all">Selecionar todas</string>
+    <string name="watering_unselect_all">Desmarcar todas</string>
+    <string name="watering_select_cancel">Cancelar seleção</string>
+    <!-- Descrição da caixa de seleção de uma planta, lida pelo leitor de tela. -->
+    <string name="watering_select_named">Selecionar %1$s</string>
+    <plurals name="watering_selected_count">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="many">%d selecionadas</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
+    <plurals name="watering_batch_action">
+        <item quantity="one">Regar %d planta</item>
+        <item quantity="many">Regar %d plantas</item>
+        <item quantity="other">Regar %d plantas</item>
+    </plurals>
+    <string name="watering_batch_select_hint">Escolha as plantas que você regou</string>
+    <string name="watering_batch_message">A mesma data e hora valem para todas as plantas escolhidas.</string>
+    <string name="watering_batch_confirm">Regar</string>
+    <plurals name="watering_batch_registered">
+        <item quantity="one">%d rega registrada</item>
+        <item quantity="many">%d regas registradas</item>
+        <item quantity="other">%d regas registradas</item>
+    </plurals>
 </resources>

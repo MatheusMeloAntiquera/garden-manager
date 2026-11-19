@@ -331,6 +331,7 @@ Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam as r
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/api/v1/waterings` | Registra uma rega (`201`) |
+| POST | `/api/v1/waterings/batch` | Registra a mesma rega para várias plantas, tudo ou nada (`201` com `data`: as regas criadas, na ordem de `plant_ids`) |
 | GET | `/api/v1/waterings` | Lista as regas do usuário, da mais recente para a mais antiga |
 | GET | `/api/v1/waterings/{id}` | Retorna uma rega |
 | PUT | `/api/v1/waterings/{id}` | Altera a data da rega (a planta não muda; não vale para planta arquivada) |
@@ -343,9 +344,10 @@ Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam as r
 | Campo | Regras |
 |---|---|
 | `plant_id` | obrigatório, só no POST; precisa ser uma planta do próprio usuário e **ativa** |
-| `performed_at` | obrigatório; data da rega (`AAAA-MM-DD HH:mm:ss`), não pode estar no futuro |
+| `plant_ids` | obrigatório, só no POST `/batch`; de 1 a 100 plantas, sem repetir, todas do próprio usuário e **ativas** |
+| `performed_at` | obrigatório; data da rega (`AAAA-MM-DD HH:mm:ss`), não pode estar no futuro; no lote, vale para todas as plantas |
 
-Erros específicos (`422`): planta inexistente ou de outro usuário (ao registrar), planta arquivada (ao registrar, editar ou excluir) ou `performed_at` no futuro.
+Erros específicos (`422`): planta inexistente ou de outro usuário (ao registrar), planta arquivada (ao registrar, editar ou excluir) ou `performed_at` no futuro. No lote, basta uma planta nesses casos para nada ser gravado.
 
 As regas de uma planta arquivada são **somente leitura**: a planta não recebe regas novas, e as que ela já tinha continuam aparecendo nas listagens e no `GET /waterings/{id}`, mas editar ou excluir uma delas responde `422`. A planta arquivada também não aparece em `/watering-status`, que só traz plantas ativas.
 
@@ -463,6 +465,9 @@ curl http://localhost:8080/api/v1/plants/<id>/maintenance-logs   -H "Authorizati
 
 # Registrar uma rega
 curl -X POST http://localhost:8080/api/v1/waterings   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","performed_at":"2026-10-05 08:30:00"}'
+
+# Registrar a mesma rega para várias plantas
+curl -X POST http://localhost:8080/api/v1/waterings/batch   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>","<outra_plant_id>"],"performed_at":"2026-10-05 08:30:00"}'
 
 # Listar regas de outubro
 curl "http://localhost:8080/api/v1/waterings?performed_from=2026-10-01%2000:00:00&performed_to=2026-10-31%2023:59:59"   -H "Authorization: Bearer <access_token>"

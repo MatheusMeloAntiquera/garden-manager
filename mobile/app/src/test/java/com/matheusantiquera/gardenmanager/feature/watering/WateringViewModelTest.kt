@@ -14,16 +14,20 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -186,5 +190,148 @@ class WateringViewModelTest {
         viewModel.loadMore()
 
         coVerify(exactly = 0) { repository.history(any()) }
+    }
+
+    // Modo seleção: regar várias plantas de uma vez.
+
+    private fun selecting(vararg plantIds: String): WateringViewModel {
+        val viewModel = viewModel()
+        viewModel.load()
+        viewModel.onSelectStart()
+        plantIds.forEach(viewModel::onToggle)
+        return viewModel
+    }
+
+    @Test
+    fun `selecionar alterna as plantas e selecionar todas marca e desmarca`() {
+        val viewModel = selecting("p1")
+        assertTrue(viewModel.selection.value.active)
+        assertEquals(setOf("p1"), viewModel.selection.value.selected)
+
+        viewModel.onToggle("p1")
+        assertTrue(viewModel.selection.value.selected.isEmpty())
+
+        viewModel.onSelectAll()
+        assertEquals(setOf("p1", "p2"), viewModel.selection.value.selected)
+        viewModel.onSelectAll()
+        assertTrue(viewModel.selection.value.selected.isEmpty())
+    }
+
+    @Test
+    fun `cancelar sai do modo e limpa a selecao`() {
+        val viewModel = selecting("p1", "p2")
+
+        viewModel.onSelectCancel()
+
+        assertEquals(WateringSelectionState(), viewModel.selection.value)
+    }
+
+    @Test
+    fun `no modo selecao as abas ficam travadas`() {
+        val viewModel = selecting("p1")
+
+        viewModel.onTabSelected(WateringTab.History)
+
+        assertEquals(WateringTab.Plants, viewModel.tab.value)
+    }
+
+    @Test
+    fun `sem plantas na lista nao entra no modo selecao`() {
+        coEvery { repository.status() } returns ApiResult.Success(emptyList())
+        val viewModel = viewModel()
+        viewModel.load()
+
+        viewModel.onSelectStart()
+
+        assertFalse(viewModel.selection.value.active)
+    }
+
+    @Test
+    fun `regar as escolhidas abre a janela em agora`() {
+        val viewModel = selecting("p1")
+
+        viewModel.onBatchClick()
+
+        val dialog = viewModel.selection.value.dialog
+        assertEquals(now.toLocalDate(), dialog?.date)
+        assertEquals(now.toLocalTime(), dialog?.time)
+    }
+
+    @Test
+    fun `sem planta escolhida a janela nao abre`() {
+        val viewModel = selecting()
+
+        viewModel.onBatchClick()
+
+        assertNull(viewModel.selection.value.dialog)
+    }
+
+    @Test
+    fun `data no futuro nao envia o lote`() {
+        val viewModel = selecting("p1")
+        viewModel.onBatchClick()
+        viewModel.onBatchTimeChange(LocalTime.of(13, 21))
+
+        viewModel.onBatchConfirm()
+
+        assertEquals(
+            UiText.Resource(R.string.validation_maintenance_performed_in_future),
+            viewModel.selection.value.dialog?.dateTimeError,
+        )
+        coVerify(exactly = 0) { repository.createBatch(any(), any()) }
+    }
+
+    @Test
+    fun `confirmar envia as plantas na ordem da lista, sai do modo e recarrega`() = runTest {
+        val performedAt = LocalDateTime.of(2026, 10, 6, 18, 5)
+        val batch = listOf(Watering("w10", "p2", "Alecrim", performedAt), Watering("w11", "p1", "Monstrinha", performedAt))
+        coEvery { repository.createBatch(listOf("p2", "p1"), performedAt) } returns ApiResult.Success(batch)
+        val viewModel = selecting("p1", "p2")
+        viewModel.onBatchClick()
+        viewModel.onBatchDateChange(LocalDate.of(2026, 10, 6))
+        viewModel.onBatchTimeChange(LocalTime.of(18, 5))
+
+        viewModel.onBatchConfirm()
+        assertTrue(viewModel.selection.value.dialog?.isSaving == true)
+        testScheduler.advanceUntilIdle()
+
+        coVerify { repository.createBatch(listOf("p2", "p1"), performedAt) }
+        assertEquals(WateringSelectionState(registeredCount = 2), viewModel.selection.value)
+        // Carga inicial e depois do lote.
+        coVerify(exactly = 2) { repository.status() }
+        coVerify { repository.history(1) }
+
+        viewModel.clearBatchRegistered()
+        assertNull(viewModel.selection.value.registeredCount)
+    }
+
+    @Test
+    fun `falha no lote mantem a janela aberta com o erro`() = runTest {
+        coEvery { repository.createBatch(any(), any()) } returns ApiResult.Failure(ApiError.Http(422, "planta arquivada"))
+        val viewModel = selecting("p1")
+        viewModel.onBatchClick()
+
+        viewModel.onBatchConfirm()
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.selection.value
+        assertTrue(state.active)
+        assertEquals(setOf("p1"), state.selected)
+        val dialog = state.dialog
+        assertNotNull(dialog)
+        dialog!!
+        assertEquals(UiText.Dynamic("planta arquivada"), dialog.error)
+        assertFalse(dialog.isSaving)
+        assertNull(state.registeredCount)
+    }
+
+    @Test
+    fun `recarregar tira da selecao as plantas que sairam da lista`() {
+        val viewModel = selecting("p1", "p2")
+        coEvery { repository.status() } returns ApiResult.Success(listOf(never))
+
+        viewModel.load()
+
+        assertEquals(setOf("p2"), viewModel.selection.value.selected)
     }
 }

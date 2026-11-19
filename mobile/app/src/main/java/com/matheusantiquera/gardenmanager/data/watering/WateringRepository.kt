@@ -40,6 +40,15 @@ class WateringRepository @Inject constructor(
         api.create(CreateWateringRequest(plantId = plantId, performedAt = formatMaintenanceDateTime(performedAt))).toWatering()
     }
 
+    /**
+     * Registra a mesma rega para todas as [plantIds], tudo ou nada: se uma planta não puder ser regada (por
+     * exemplo, arquivada), a API recusa e nada é gravado.
+     */
+    suspend fun createBatch(plantIds: List<String>, performedAt: LocalDateTime): ApiResult<List<Watering>> = apiCall {
+        api.createBatch(CreateWateringBatchRequest(plantIds = plantIds, performedAt = formatMaintenanceDateTime(performedAt)))
+            .data.map { it.toWatering() }
+    }
+
     /** Só a data e a hora mudam: a planta de uma rega é fixa. */
     suspend fun update(id: String, performedAt: LocalDateTime): ApiResult<Watering> = apiCall {
         api.update(id, UpdateWateringRequest(performedAt = formatMaintenanceDateTime(performedAt))).toWatering()

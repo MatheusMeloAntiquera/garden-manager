@@ -17,6 +17,10 @@ import (
 // apenas sobre as regas das plantas do usuário informado.
 type Service interface {
 	Create(ctx context.Context, userID uuid.UUID, input CreateInput) (WateringResponse, error)
+	// CreateBatch registra a mesma data de rega para várias plantas, tudo ou
+	// nada: com uma planta inválida (ErrInvalidPlant) ou arquivada
+	// (ErrArchivedPlant), nenhuma rega é gravada.
+	CreateBatch(ctx context.Context, userID uuid.UUID, input CreateBatchInput) (BatchResponse, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (WateringResponse, error)
 	List(ctx context.Context, userID uuid.UUID, input ListInput) (ListResponse, error)
 	// ListPlant lista as regas de uma planta, retornando
@@ -71,6 +75,28 @@ func (s *service) Create(ctx context.Context, userID uuid.UUID, input CreateInpu
 	}
 
 	return s.Get(ctx, userID, created.ID)
+}
+
+func (s *service) CreateBatch(ctx context.Context, userID uuid.UUID, input CreateBatchInput) (BatchResponse, error) {
+	if err := s.validator.Struct(input); err != nil {
+		return BatchResponse{}, err
+	}
+
+	if input.PerformedAt.After(s.now()) {
+		return BatchResponse{}, ErrPerformedAtInFuture
+	}
+
+	created, err := s.repo.CreateBatch(ctx, userID, input.PlantIDs, input.PerformedAt.Time)
+	if err != nil {
+		return BatchResponse{}, err
+	}
+
+	data := make([]WateringResponse, 0, len(created))
+	for _, watering := range created {
+		data = append(data, NewWateringResponse(watering))
+	}
+
+	return BatchResponse{Data: data}, nil
 }
 
 func (s *service) Get(ctx context.Context, userID, id uuid.UUID) (WateringResponse, error) {

@@ -32,6 +32,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, tokens token.Manager) {
 	requireAuth := auth.RequireAuth(tokens)
 
 	mux.Handle("POST /api/v1/waterings", requireAuth(http.HandlerFunc(h.create)))
+	mux.Handle("POST /api/v1/waterings/batch", requireAuth(http.HandlerFunc(h.createBatch)))
 	mux.Handle("GET /api/v1/waterings", requireAuth(http.HandlerFunc(h.list)))
 	mux.Handle("GET /api/v1/waterings/{id}", requireAuth(http.HandlerFunc(h.get)))
 	mux.Handle("PUT /api/v1/waterings/{id}", requireAuth(http.HandlerFunc(h.update)))
@@ -59,6 +60,26 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, http.StatusCreated, watering)
+}
+
+func (h *Handler) createBatch(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authenticatedUser(w, r)
+	if !ok {
+		return
+	}
+
+	var input CreateBatchInput
+	if !decodeBody(w, r, &input) {
+		return
+	}
+
+	waterings, err := h.service.CreateBatch(r.Context(), userID, input)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, waterings)
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {

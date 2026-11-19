@@ -1,5 +1,6 @@
 package com.matheusantiquera.gardenmanager.feature.watering
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -7,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +44,30 @@ fun WaterButton(onClick: () -> Unit, contentDescription: String, loading: Boolea
                     modifier = Modifier.size(20.dp),
                     tint = colors.water,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Caixa de seleção redonda do modo seleção, no lugar do [WaterButton]: azul com o check quando [checked],
+ * só o contorno quando não. Ocupa os mesmos 44dp para a linha não mudar de altura.
+ */
+@Composable
+fun SelectCheck(checked: Boolean, onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    val colors = GardenTheme.colors
+    IconButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+        Surface(
+            modifier = Modifier.size(26.dp),
+            shape = CircleShape,
+            color = if (checked) colors.water else MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.surface,
+            border = if (checked) null else BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (checked) {
+                    Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }

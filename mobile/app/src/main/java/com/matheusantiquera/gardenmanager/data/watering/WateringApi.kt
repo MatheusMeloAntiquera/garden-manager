@@ -44,6 +44,10 @@ interface WateringApi {
     @POST("waterings")
     suspend fun create(@Body body: CreateWateringRequest): WateringResponse
 
+    /** A mesma rega para várias plantas, tudo ou nada: as regas criadas voltam na ordem de plant_ids. */
+    @POST("waterings/batch")
+    suspend fun createBatch(@Body body: CreateWateringBatchRequest): WateringBatchResponse
+
     @PUT("waterings/{id}")
     suspend fun update(@Path("id") id: String, @Body body: UpdateWateringRequest): WateringResponse
 
