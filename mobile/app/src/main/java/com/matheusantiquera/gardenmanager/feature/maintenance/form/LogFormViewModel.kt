@@ -45,9 +45,11 @@ data class LogFormUiState(
     val typeId: String? = null,
     val date: LocalDate,
     val time: LocalTime,
+    val name: String = "",
     val notes: String = "",
     val typeError: UiText? = null,
     val dateTimeError: UiText? = null,
+    val nameError: UiText? = null,
     val notesError: UiText? = null,
     /** Erro geral ao salvar. */
     val error: UiText? = null,
@@ -112,12 +114,17 @@ class LogFormViewModel @Inject constructor(
                     types = (typesResult as ApiResult.Success).value,
                 )
                 when {
-                    // Concluir: tipo e observações do agendamento; data e hora são agora.
-                    loadedSchedule != null -> loaded.copy(typeId = loadedSchedule.typeId, notes = loadedSchedule.notes.orEmpty())
+                    // Concluir: tipo, nome e observações do agendamento; data e hora são agora.
+                    loadedSchedule != null -> loaded.copy(
+                        typeId = loadedSchedule.typeId,
+                        name = loadedSchedule.name.orEmpty(),
+                        notes = loadedSchedule.notes.orEmpty(),
+                    )
                     loadedLog != null -> loaded.copy(
                         typeId = loadedLog.typeId,
                         date = loadedLog.performedAt.toLocalDate(),
                         time = loadedLog.performedAt.toLocalTime(),
+                        name = loadedLog.name.orEmpty(),
                         notes = loadedLog.notes.orEmpty(),
                         createdFromSchedule = loadedLog.fromSchedule,
                     )
@@ -133,6 +140,8 @@ class LogFormViewModel @Inject constructor(
 
     fun onTimeChange(time: LocalTime) = _uiState.update { it.copy(time = time, dateTimeError = null, error = null) }
 
+    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, nameError = null, error = null) }
+
     fun onNotesChange(value: String) = _uiState.update { it.copy(notes = value, notesError = null, error = null) }
 
     fun onSave() {
@@ -147,9 +156,10 @@ class LogFormViewModel @Inject constructor(
         } else {
             null
         }
+        val nameError = if (MaintenanceFormValidator.isNameTooLong(current.name)) UiText.Resource(R.string.validation_maintenance_name_too_long) else null
         val notesError = if (MaintenanceFormValidator.isNotesTooLong(current.notes)) UiText.Resource(R.string.validation_notes_too_long) else null
-        if (typeId == null || dateTimeError != null || notesError != null) {
-            _uiState.update { it.copy(typeError = typeError, dateTimeError = dateTimeError, notesError = notesError) }
+        if (typeId == null || dateTimeError != null || nameError != null || notesError != null) {
+            _uiState.update { it.copy(typeError = typeError, dateTimeError = dateTimeError, nameError = nameError, notesError = notesError) }
             return
         }
 
@@ -157,6 +167,7 @@ class LogFormViewModel @Inject constructor(
             plantId = plantId,
             typeId = typeId,
             performedAt = performedAt,
+            name = MaintenanceFormValidator.normalize(current.name),
             notes = MaintenanceFormValidator.normalize(current.notes),
             scheduleId = scheduleId,
         )

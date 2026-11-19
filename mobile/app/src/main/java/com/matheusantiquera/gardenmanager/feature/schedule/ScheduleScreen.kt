@@ -54,8 +54,9 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceTypeIco
 import com.matheusantiquera.gardenmanager.feature.maintenance.ShowMaintenanceResult
 import com.matheusantiquera.gardenmanager.feature.maintenance.agendaDue
 import com.matheusantiquera.gardenmanager.feature.maintenance.agendaDueColor
-import com.matheusantiquera.gardenmanager.feature.maintenance.agendaDueText
-import com.matheusantiquera.gardenmanager.feature.maintenance.formatPerformedAt
+import com.matheusantiquera.gardenmanager.feature.maintenance.logDateLine
+import com.matheusantiquera.gardenmanager.feature.maintenance.scheduleDueLine
+import com.matheusantiquera.gardenmanager.feature.maintenance.title
 
 /** Quantos itens antes do fim da lista a próxima página começa a carregar. */
 private const val LOAD_MORE_THRESHOLD = 5
@@ -334,13 +335,13 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
                 MaintenanceTypeIcon(typeName = schedule.typeName)
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${schedule.typeName} · ${schedule.plantName}",
+                        text = "${schedule.title} · ${schedule.plantName}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(text = agendaDueText(due), style = MaterialTheme.typography.bodySmall, color = agendaDueColor(due))
+                    Text(text = scheduleDueLine(schedule, due), style = MaterialTheme.typography.bodySmall, color = agendaDueColor(due))
                 }
             }
             Surface(
@@ -352,7 +353,7 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
                 IconButton(onClick = onComplete) {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
-                        contentDescription = stringResource(R.string.schedule_complete, schedule.typeName, schedule.plantName),
+                        contentDescription = stringResource(R.string.schedule_complete, schedule.title, schedule.plantName),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -362,7 +363,7 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
     }
 }
 
-/** Execução do histórico: "Tipo · Planta" e a data; o toque abre as ações. */
+/** Execução do histórico: "Nome ou tipo · Planta" e a data (com o tipo na frente quando há nome); o toque abre as ações. */
 @Composable
 private fun LogRow(log: MaintenanceLog, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -380,14 +381,14 @@ private fun LogRow(log: MaintenanceLog, onClick: () -> Unit, modifier: Modifier 
             MaintenanceTypeIcon(typeName = log.typeName)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "${log.typeName} · ${log.plantName}",
+                    text = "${log.title} · ${log.plantName}",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = formatPerformedAt(log.performedAt),
+                    text = logDateLine(log),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

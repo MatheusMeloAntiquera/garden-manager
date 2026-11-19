@@ -40,8 +40,10 @@ data class ScheduleFormUiState(
     val typeId: String? = null,
     val date: LocalDate,
     val time: LocalTime,
+    val name: String = "",
     val notes: String = "",
     val typeError: UiText? = null,
+    val nameError: UiText? = null,
     val notesError: UiText? = null,
     /** Erro geral ao salvar. */
     val error: UiText? = null,
@@ -109,6 +111,7 @@ class ScheduleFormViewModel @Inject constructor(
                         typeId = loadedSchedule.typeId,
                         date = loadedSchedule.dueAt.toLocalDate(),
                         time = loadedSchedule.dueAt.toLocalTime(),
+                        name = loadedSchedule.name.orEmpty(),
                         notes = loadedSchedule.notes.orEmpty(),
                     )
                 }
@@ -122,6 +125,8 @@ class ScheduleFormViewModel @Inject constructor(
 
     fun onTimeChange(time: LocalTime) = _uiState.update { it.copy(time = time, error = null) }
 
+    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, nameError = null, error = null) }
+
     fun onNotesChange(value: String) = _uiState.update { it.copy(notes = value, notesError = null, error = null) }
 
     fun onSave() {
@@ -130,9 +135,10 @@ class ScheduleFormViewModel @Inject constructor(
 
         val typeId = current.typeId
         val typeError = if (typeId == null) UiText.Resource(R.string.validation_maintenance_type_required) else null
+        val nameError = if (MaintenanceFormValidator.isNameTooLong(current.name)) UiText.Resource(R.string.validation_maintenance_name_too_long) else null
         val notesError = if (MaintenanceFormValidator.isNotesTooLong(current.notes)) UiText.Resource(R.string.validation_notes_too_long) else null
-        if (typeId == null || notesError != null) {
-            _uiState.update { it.copy(typeError = typeError, notesError = notesError) }
+        if (typeId == null || nameError != null || notesError != null) {
+            _uiState.update { it.copy(typeError = typeError, nameError = nameError, notesError = notesError) }
             return
         }
 
@@ -140,6 +146,7 @@ class ScheduleFormViewModel @Inject constructor(
             plantId = plantId,
             typeId = typeId,
             dueAt = current.date.atTime(current.time),
+            name = MaintenanceFormValidator.normalize(current.name),
             notes = MaintenanceFormValidator.normalize(current.notes),
         )
         _uiState.update { it.copy(isSaving = true, error = null) }

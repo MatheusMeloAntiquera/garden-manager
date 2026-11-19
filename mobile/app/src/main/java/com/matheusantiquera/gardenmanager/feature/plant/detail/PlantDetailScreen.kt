@@ -72,6 +72,7 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.dueStatus
 import com.matheusantiquera.gardenmanager.feature.maintenance.formatDueAt
 import com.matheusantiquera.gardenmanager.feature.maintenance.formatPerformedAt
 import com.matheusantiquera.gardenmanager.feature.maintenance.maintenanceTypeVisual
+import com.matheusantiquera.gardenmanager.feature.maintenance.title
 import com.matheusantiquera.gardenmanager.feature.plant.PlantFormResult
 import com.matheusantiquera.gardenmanager.feature.plant.ShowPlantFormResult
 import com.matheusantiquera.gardenmanager.feature.watering.ShowWateringRegistered
@@ -418,9 +419,11 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: (() -> Unit)?) {
         ) {
             MaintenanceTypeIcon(typeName = schedule.typeName)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = schedule.typeName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(text = schedule.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                val dueText = stringResource(R.string.plant_schedule_due, formatDueAt(schedule.dueAt))
                 Text(
-                    text = stringResource(R.string.plant_schedule_due, formatDueAt(schedule.dueAt)),
+                    // Com nome, o tipo vai na frente do prazo: "Adubação · Prazo: 05/10 08:00".
+                    text = if (schedule.name == null) dueText else "${schedule.typeName} · $dueText",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -483,12 +486,13 @@ private fun LogRow(log: MaintenanceLog, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painter = painterResource(visual.icon), contentDescription = null, modifier = Modifier.size(18.dp), tint = visual.content)
-        Text(
-            text = log.typeName,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = log.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            // Com nome, o tipo aparece embaixo dele.
+            if (log.name != null) {
+                Text(text = log.typeName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Text(text = formatPerformedAt(log.performedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -80,7 +80,7 @@ fun MaintenanceActionsHost(
 private fun deleteMessage(target: MaintenanceTarget, isSchedule: Boolean): AnnotatedString {
     val html = stringResource(
         if (isSchedule) R.string.maintenance_schedule_delete_message else R.string.maintenance_log_delete_message,
-        "${target.typeName} · ${target.plantName}".escapeHtml(),
+        "${target.title} · ${target.plantName}".escapeHtml(),
     )
     return AnnotatedString.fromHtml(html)
 }
@@ -107,12 +107,12 @@ private fun ActionSheet(
                 MaintenanceTypeIcon(typeName = schedule.typeName, size = 44.dp, iconSize = 22.dp, corner = 14.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${schedule.typeName} · ${schedule.plantName}",
+                        text = "${schedule.title} · ${schedule.plantName}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     val due = schedule.agendaDue()
-                    Text(text = agendaDueText(due), style = MaterialTheme.typography.bodySmall, color = agendaDueColor(due))
+                    Text(text = scheduleDueLine(schedule, due), style = MaterialTheme.typography.bodySmall, color = agendaDueColor(due))
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(bottom = 8.dp))

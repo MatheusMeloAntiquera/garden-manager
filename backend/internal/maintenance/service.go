@@ -74,6 +74,7 @@ func (s *service) ListTypes(ctx context.Context) (TypeListResponse, error) {
 }
 
 func (s *service) CreateSchedule(ctx context.Context, userID uuid.UUID, input ScheduleInput) (ScheduleResponse, error) {
+	input.Name = normalizeText(input.Name)
 	input.Notes = normalizeText(input.Notes)
 
 	if err := s.validator.Struct(input); err != nil {
@@ -89,6 +90,7 @@ func (s *service) CreateSchedule(ctx context.Context, userID uuid.UUID, input Sc
 		PlantID: *input.PlantID,
 		TypeID:  *input.TypeID,
 		DueAt:   input.DueAt.Time,
+		Name:    input.Name,
 		Notes:   input.Notes,
 	})
 	if err != nil {
@@ -140,6 +142,7 @@ func (s *service) ListPlantSchedules(ctx context.Context, userID, plantID uuid.U
 }
 
 func (s *service) UpdateSchedule(ctx context.Context, userID, id uuid.UUID, input ScheduleInput) (ScheduleResponse, error) {
+	input.Name = normalizeText(input.Name)
 	input.Notes = normalizeText(input.Notes)
 
 	if err := s.validator.Struct(input); err != nil {
@@ -156,6 +159,7 @@ func (s *service) UpdateSchedule(ctx context.Context, userID, id uuid.UUID, inpu
 		PlantID: *input.PlantID,
 		TypeID:  *input.TypeID,
 		DueAt:   input.DueAt.Time,
+		Name:    input.Name,
 		Notes:   input.Notes,
 	})
 	if err != nil {
@@ -170,6 +174,7 @@ func (s *service) DeleteSchedule(ctx context.Context, userID, id uuid.UUID) erro
 }
 
 func (s *service) CreateLog(ctx context.Context, userID uuid.UUID, input CreateLogInput) (LogResponse, error) {
+	input.Name = normalizeText(input.Name)
 	input.Notes = normalizeText(input.Notes)
 
 	if err := s.validator.Struct(input); err != nil {
@@ -189,13 +194,16 @@ func (s *service) CreateLog(ctx context.Context, userID uuid.UUID, input CreateL
 			return LogResponse{}, err
 		}
 
-		// Planta, tipo e observações omitidos são herdados do agendamento,
+		// Planta, tipo, nome e observações omitidos são herdados do agendamento,
 		// que será excluído; planta e tipo informados precisam bater com ele.
 		if input.PlantID == nil {
 			input.PlantID = &schedule.PlantID
 		}
 		if input.TypeID == nil {
 			input.TypeID = &schedule.TypeID
+		}
+		if input.Name == nil {
+			input.Name = schedule.Name
 		}
 		if input.Notes == nil {
 			input.Notes = schedule.Notes
@@ -215,6 +223,7 @@ func (s *service) CreateLog(ctx context.Context, userID uuid.UUID, input CreateL
 		TypeID:              *input.TypeID,
 		CreatedFromSchedule: input.ScheduleID != nil,
 		PerformedAt:         input.PerformedAt.Time,
+		Name:                input.Name,
 		Notes:               input.Notes,
 	}
 
@@ -271,6 +280,7 @@ func (s *service) ListPlantLogs(ctx context.Context, userID, plantID uuid.UUID, 
 }
 
 func (s *service) UpdateLog(ctx context.Context, userID, id uuid.UUID, input UpdateLogInput) (LogResponse, error) {
+	input.Name = normalizeText(input.Name)
 	input.Notes = normalizeText(input.Notes)
 
 	if err := s.validator.Struct(input); err != nil {
@@ -291,6 +301,7 @@ func (s *service) UpdateLog(ctx context.Context, userID, id uuid.UUID, input Upd
 		PlantID:     *input.PlantID,
 		TypeID:      *input.TypeID,
 		PerformedAt: input.PerformedAt.Time,
+		Name:        input.Name,
 		Notes:       input.Notes,
 	})
 	if err != nil {

@@ -50,10 +50,12 @@ class LogFormViewModelTest {
     private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
-        "m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true, notes = "Adubo diluído",
+        "m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true,
+        name = "Adubação orgânica", notes = "Adubo diluído",
     )
     private val log = MaintenanceLog(
-        "l1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 1, 17, 15), fromSchedule = true, notes = "Podei",
+        "l1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 1, 17, 15), fromSchedule = true,
+        name = "Poda de limpeza", notes = "Podei",
     )
 
     @Before
@@ -86,11 +88,12 @@ class LogFormViewModelTest {
     }
 
     @Test
-    fun `concluir herda tipo e observacoes do agendamento e usa a data de agora`() {
+    fun `concluir herda tipo, nome e observacoes do agendamento e usa a data de agora`() {
         val state = viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1").uiState.value
 
         assertTrue(state.isFromSchedule)
         assertEquals("t1", state.typeId)
+        assertEquals("Adubação orgânica", state.name)
         assertEquals("Adubo diluído", state.notes)
         assertEquals(LocalTime.of(13, 20), state.time)
     }
@@ -104,6 +107,7 @@ class LogFormViewModelTest {
         assertEquals("t2", state.typeId)
         assertEquals(LocalDate.of(2026, 10, 1), state.date)
         assertEquals(LocalTime.of(17, 15), state.time)
+        assertEquals("Poda de limpeza", state.name)
         assertEquals("Podei", state.notes)
     }
 
@@ -124,6 +128,21 @@ class LogFormViewModelTest {
 
         assertEquals(UiText.Resource(R.string.validation_maintenance_type_required), viewModel.uiState.value.typeError)
         coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
+    }
+
+    @Test
+    fun `nome grande demais mostra erro sem chamar a API`() {
+        val viewModel = viewModel()
+        viewModel.onTypeChange("t1")
+        viewModel.onNameChange("a".repeat(101))
+
+        viewModel.onSave()
+
+        assertEquals(UiText.Resource(R.string.validation_maintenance_name_too_long), viewModel.uiState.value.nameError)
+        coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
+
+        viewModel.onNameChange("Adubação")
+        assertNull(viewModel.uiState.value.nameError)
     }
 
     @Test
@@ -173,7 +192,7 @@ class LogFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Adubo diluído", scheduleId = "m1"))
+            maintenanceRepository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Adubação orgânica", "Adubo diluído", scheduleId = "m1"))
         }
     }
 
@@ -181,6 +200,7 @@ class LogFormViewModelTest {
     fun `editar atualiza pelo id e nao manda schedule_id`() = runTest {
         coEvery { maintenanceRepository.updateLog("l1", any()) } returns ApiResult.Success(log)
         val viewModel = viewModel(LogFormViewModel.ARG_ID to "l1")
+        viewModel.onNameChange("   ")
         viewModel.onNotesChange("")
 
         viewModel.events.test {
@@ -188,7 +208,7 @@ class LogFormViewModelTest {
             assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogUpdated), awaitItem())
         }
 
-        coVerify { maintenanceRepository.updateLog("l1", LogInput("p1", "t2", LocalDateTime.of(2026, 10, 1, 17, 15), null, scheduleId = null)) }
+        coVerify { maintenanceRepository.updateLog("l1", LogInput("p1", "t2", LocalDateTime.of(2026, 10, 1, 17, 15), name = null, notes = null, scheduleId = null)) }
     }
 
     @Test

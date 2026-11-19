@@ -5,9 +5,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.matheusantiquera.gardenmanager.R
 import com.matheusantiquera.gardenmanager.core.designsystem.GardenTheme
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
+
+/** Título do agendamento nas telas: o nome dado pelo usuário ou, sem nome, o tipo. */
+val MaintenanceSchedule.title: String get() = name ?: typeName
+
+/** Título da execução nas telas: o nome dado pelo usuário ou, sem nome, o tipo. */
+val MaintenanceLog.title: String get() = name ?: typeName
 
 /** "Venceu há 2 dias", "Amanhã, 08:00", "Sex, 03/10": o prazo como a Agenda o descreve. */
 @Composable
@@ -22,6 +33,27 @@ fun agendaDueText(due: AgendaDue): String = when (due) {
         1L -> stringResource(R.string.maintenance_due_tomorrow, formatTime(due.dueAt.toLocalTime()))
         else -> formatWeekdayDate(due.dueAt)
     }
+}
+
+/**
+ * Linha de prazo do agendamento na Agenda e na sheet de ações. Com nome, o tipo vai na frente ("Adubação · Amanhã, 08:00"), em
+ * cor neutra; o prazo fica na cor de [agendaDueColor], aplicada pelo Text de quem chama.
+ */
+@Composable
+fun scheduleDueLine(schedule: MaintenanceSchedule, due: AgendaDue): AnnotatedString {
+    val dueText = agendaDueText(due)
+    if (schedule.name == null) return AnnotatedString(dueText)
+    val typeColor = MaterialTheme.colorScheme.onSurfaceVariant
+    return buildAnnotatedString {
+        withStyle(SpanStyle(color = typeColor)) { append("${schedule.typeName} · ") }
+        append(dueText)
+    }
+}
+
+/** "Adubação · 22/09/2026 08:40" com nome; sem nome, só a data (o tipo já é o título). */
+fun logDateLine(log: MaintenanceLog): String {
+    val performedAt = formatPerformedAt(log.performedAt)
+    return if (log.name == null) performedAt else "${log.typeName} · $performedAt"
 }
 
 /** Vermelho para atrasada, âmbar para o que vence em até 7 dias e neutro para o resto. */

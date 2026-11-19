@@ -16,16 +16,17 @@ import kotlinx.coroutines.launch
 
 /** Agendamento ou execução sobre o qual a sheet de ações foi aberta. */
 sealed interface MaintenanceTarget {
-    val typeName: String
+    /** O nome da manutenção ou, sem nome, o tipo. */
+    val title: String
     val plantName: String
 
     data class OfSchedule(val schedule: MaintenanceSchedule) : MaintenanceTarget {
-        override val typeName: String get() = schedule.typeName
+        override val title: String get() = schedule.title
         override val plantName: String get() = schedule.plantName
     }
 
     data class OfLog(val log: MaintenanceLog) : MaintenanceTarget {
-        override val typeName: String get() = log.typeName
+        override val title: String get() = log.title
         override val plantName: String get() = log.plantName
     }
 }
