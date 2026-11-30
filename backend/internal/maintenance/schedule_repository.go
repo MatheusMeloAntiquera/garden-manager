@@ -27,28 +27,28 @@ func NewScheduleRepository(pool *pgxpool.Pool) ScheduleRepository {
 // agendamentos tenha o alias m.
 const (
 	scheduleColumns = `
-		m.id, m.user_id, m.plant_id, m.type_id, m.due_at, m.notes, m.created_at, m.updated_at,
+		m.id, m.user_id, m.plant_id, m.type_id, m.due_at, m.name, m.notes, m.created_at, m.updated_at,
 		mt.name, ` + plantNameColumn
 
 	scheduleJoins = `
 		JOIN maintenance_types mt ON mt.id = m.type_id` + plantNameJoins
 
 	// scheduleReturningColumns é o RETURNING das CTEs de INSERT e UPDATE.
-	scheduleReturningColumns = `id, user_id, plant_id, type_id, due_at, notes, created_at, updated_at`
+	scheduleReturningColumns = `id, user_id, plant_id, type_id, due_at, name, notes, created_at, updated_at`
 )
 
 func (r *postgresScheduleRepository) Create(ctx context.Context, schedule domain.MaintenanceSchedule) (domain.MaintenanceSchedule, error) {
 	const query = `
 		WITH m AS (
-			INSERT INTO maintenance_schedules (user_id, plant_id, type_id, due_at, notes)
-			VALUES ($1, $2, $3, $4, $5)
+			INSERT INTO maintenance_schedules (user_id, plant_id, type_id, due_at, name, notes)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			RETURNING ` + scheduleReturningColumns + `
 		)
 		SELECT ` + scheduleColumns + `
 		FROM m ` + scheduleJoins
 
 	created, err := scanSchedule(r.pool.QueryRow(ctx, query,
-		schedule.UserID, schedule.PlantID, schedule.TypeID, schedule.DueAt, schedule.Notes))
+		schedule.UserID, schedule.PlantID, schedule.TypeID, schedule.DueAt, schedule.Name, schedule.Notes))
 	if err != nil {
 		return domain.MaintenanceSchedule{}, fmt.Errorf("inserindo agendamento de manutenção: %w", err)
 	}
@@ -129,7 +129,7 @@ func (r *postgresScheduleRepository) Update(ctx context.Context, schedule domain
 	const query = `
 		WITH m AS (
 			UPDATE maintenance_schedules
-			SET plant_id = $3, type_id = $4, due_at = $5, notes = $6
+			SET plant_id = $3, type_id = $4, due_at = $5, name = $6, notes = $7
 			WHERE id = $1 AND user_id = $2
 			RETURNING ` + scheduleReturningColumns + `
 		)
@@ -137,7 +137,7 @@ func (r *postgresScheduleRepository) Update(ctx context.Context, schedule domain
 		FROM m ` + scheduleJoins
 
 	updated, err := scanSchedule(r.pool.QueryRow(ctx, query,
-		schedule.ID, schedule.UserID, schedule.PlantID, schedule.TypeID, schedule.DueAt, schedule.Notes))
+		schedule.ID, schedule.UserID, schedule.PlantID, schedule.TypeID, schedule.DueAt, schedule.Name, schedule.Notes))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.MaintenanceSchedule{}, ErrScheduleNotFound
@@ -164,7 +164,7 @@ func (r *postgresScheduleRepository) Delete(ctx context.Context, userID, id uuid
 func scanSchedule(row rowScanner) (domain.MaintenanceSchedule, error) {
 	var s domain.MaintenanceSchedule
 	err := row.Scan(
-		&s.ID, &s.UserID, &s.PlantID, &s.TypeID, &s.DueAt, &s.Notes, &s.CreatedAt, &s.UpdatedAt,
+		&s.ID, &s.UserID, &s.PlantID, &s.TypeID, &s.DueAt, &s.Name, &s.Notes, &s.CreatedAt, &s.UpdatedAt,
 		&s.TypeName, &s.PlantName,
 	)
 	return s, err

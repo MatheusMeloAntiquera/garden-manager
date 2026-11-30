@@ -124,6 +124,19 @@ class WateringRepositoryTest {
     }
 
     @Test
+    fun `createBatch envia as plantas e a data e le as regas criadas`() = runTest {
+        server.enqueue(ok("""{"data":[$wateringJson]}""", code = 201))
+
+        val created = (repository.createBatch(listOf("p1", "p2"), LocalDateTime.of(2026, 10, 7, 8, 40)) as ApiResult.Success).value
+
+        assertEquals(listOf(watering), created)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/waterings/batch", request.url.encodedPath)
+        assertEquals("""{"plant_ids":["p1","p2"],"performed_at":"2026-10-07 08:40:00"}""", request.body!!.utf8())
+    }
+
+    @Test
     fun `update envia so a data pelo id`() = runTest {
         server.enqueue(ok(wateringJson))
 

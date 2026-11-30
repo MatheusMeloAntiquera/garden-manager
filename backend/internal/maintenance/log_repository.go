@@ -26,7 +26,7 @@ func NewLogRepository(pool *pgxpool.Pool) LogRepository {
 // alias m.
 const (
 	logColumns = `
-		m.id, m.user_id, m.plant_id, m.type_id, m.created_from_schedule, m.performed_at, m.notes,
+		m.id, m.user_id, m.plant_id, m.type_id, m.created_from_schedule, m.performed_at, m.name, m.notes,
 		m.created_at, m.updated_at,
 		mt.name, ` + plantNameColumn
 
@@ -34,7 +34,7 @@ const (
 		JOIN maintenance_types mt ON mt.id = m.type_id` + plantNameJoins
 
 	// logReturningColumns é o RETURNING das CTEs de INSERT e UPDATE.
-	logReturningColumns = `id, user_id, plant_id, type_id, created_from_schedule, performed_at, notes, created_at, updated_at`
+	logReturningColumns = `id, user_id, plant_id, type_id, created_from_schedule, performed_at, name, notes, created_at, updated_at`
 )
 
 // querier abstrai *pgxpool.Pool e pgx.Tx para reaproveitar insertLog.
@@ -78,15 +78,15 @@ func (r *postgresLogRepository) CreateFromSchedule(ctx context.Context, log doma
 func insertLog(ctx context.Context, q querier, log domain.MaintenanceLog) (domain.MaintenanceLog, error) {
 	const query = `
 		WITH m AS (
-			INSERT INTO maintenance_logs (user_id, plant_id, type_id, created_from_schedule, performed_at, notes)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO maintenance_logs (user_id, plant_id, type_id, created_from_schedule, performed_at, name, notes)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			RETURNING ` + logReturningColumns + `
 		)
 		SELECT ` + logColumns + `
 		FROM m ` + logJoins
 
 	created, err := scanLog(q.QueryRow(ctx, query,
-		log.UserID, log.PlantID, log.TypeID, log.CreatedFromSchedule, log.PerformedAt, log.Notes))
+		log.UserID, log.PlantID, log.TypeID, log.CreatedFromSchedule, log.PerformedAt, log.Name, log.Notes))
 	if err != nil {
 		return domain.MaintenanceLog{}, fmt.Errorf("inserindo execução de manutenção: %w", err)
 	}
@@ -159,7 +159,7 @@ func (r *postgresLogRepository) Update(ctx context.Context, log domain.Maintenan
 	const query = `
 		WITH m AS (
 			UPDATE maintenance_logs
-			SET plant_id = $3, type_id = $4, performed_at = $5, notes = $6
+			SET plant_id = $3, type_id = $4, performed_at = $5, name = $6, notes = $7
 			WHERE id = $1 AND user_id = $2
 			RETURNING ` + logReturningColumns + `
 		)
@@ -167,7 +167,7 @@ func (r *postgresLogRepository) Update(ctx context.Context, log domain.Maintenan
 		FROM m ` + logJoins
 
 	updated, err := scanLog(r.pool.QueryRow(ctx, query,
-		log.ID, log.UserID, log.PlantID, log.TypeID, log.PerformedAt, log.Notes))
+		log.ID, log.UserID, log.PlantID, log.TypeID, log.PerformedAt, log.Name, log.Notes))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.MaintenanceLog{}, ErrLogNotFound
@@ -194,7 +194,7 @@ func (r *postgresLogRepository) Delete(ctx context.Context, userID, id uuid.UUID
 func scanLog(row rowScanner) (domain.MaintenanceLog, error) {
 	var l domain.MaintenanceLog
 	err := row.Scan(
-		&l.ID, &l.UserID, &l.PlantID, &l.TypeID, &l.CreatedFromSchedule, &l.PerformedAt, &l.Notes,
+		&l.ID, &l.UserID, &l.PlantID, &l.TypeID, &l.CreatedFromSchedule, &l.PerformedAt, &l.Name, &l.Notes,
 		&l.CreatedAt, &l.UpdatedAt,
 		&l.TypeName, &l.PlantName,
 	)

@@ -7,12 +7,15 @@ import java.time.temporal.ChronoUnit
 
 /** Regras dos formulários de agendamento e de registro, espelhando as da API. */
 object MaintenanceFormValidator {
+    const val NAME_MAX = 100
     const val NOTES_MAX = 2000
 
     /** Hora padrão de um novo agendamento: evita o prazo à meia-noite, que já nasceria atrasado no dia. */
     val DEFAULT_DUE_TIME: LocalTime = LocalTime.of(8, 0)
 
-    fun isNotesTooLong(notes: String): Boolean = notes.trim().codePointCount(0, notes.trim().length) > NOTES_MAX
+    fun isNameTooLong(name: String): Boolean = name.trim().charCount() > NAME_MAX
+
+    fun isNotesTooLong(notes: String): Boolean = notes.trim().charCount() > NOTES_MAX
 
     /** Texto em branco vira nulo, como a API grava. */
     fun normalize(text: String): String? = text.trim().ifEmpty { null }
@@ -23,4 +26,6 @@ object MaintenanceFormValidator {
 
     /** Prazo padrão de um novo agendamento: amanhã às 08:00. */
     fun defaultDueAt(today: LocalDate): LocalDateTime = today.plusDays(1).atTime(DEFAULT_DUE_TIME)
+
+    private fun String.charCount(): Int = codePointCount(0, length)
 }

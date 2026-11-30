@@ -230,6 +230,7 @@ func (f fakeLogs) Update(_ context.Context, l domain.MaintenanceLog) (domain.Mai
 	existing.PlantID = l.PlantID
 	existing.TypeID = l.TypeID
 	existing.PerformedAt = l.PerformedAt
+	existing.Name = l.Name
 	existing.Notes = l.Notes
 	existing.UpdatedAt = fixedNow
 	f.logs[l.ID] = existing
@@ -370,6 +371,57 @@ func TestCreateSchedule(t *testing.T) {
 	}
 }
 
+func TestMaintenanceName(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	userID := uuid.New()
+	plantID := env.addPlant(userID, "Samambaia")
+
+	s := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Name: ptr("  Adubação orgânica  ")})
+	if s.Name == nil || *s.Name != "Adubação orgânica" {
+		t.Errorf("esperava name normalizado no agendamento, obteve %v", s.Name)
+	}
+
+	updated, err := env.svc.UpdateSchedule(ctx, userID, s.ID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Name: ptr("   ")})
+	if err != nil {
+		t.Fatalf("UpdateSchedule retornou erro: %v", err)
+	}
+	if updated.Name != nil {
+		t.Errorf("esperava name em branco gravado como nulo, obteve %v", updated.Name)
+	}
+
+	l := createLog(t, env.svc, userID, CreateLogInput{PlantID: &plantID, TypeID: &env.poda, PerformedAt: at(0), Name: ptr(strings.Repeat("a", 100))})
+	if l.Name == nil || len(*l.Name) != 100 {
+		t.Errorf("esperava name de 100 caracteres aceito na execução, obteve %v", l.Name)
+	}
+
+	updatedLog, err := env.svc.UpdateLog(ctx, userID, l.ID, UpdateLogInput{PlantID: &plantID, TypeID: &env.poda, PerformedAt: at(0), Name: ptr(" Poda de limpeza ")})
+	if err != nil {
+		t.Fatalf("UpdateLog retornou erro: %v", err)
+	}
+	if updatedLog.Name == nil || *updatedLog.Name != "Poda de limpeza" {
+		t.Errorf("esperava name atualizado na execução, obteve %v", updatedLog.Name)
+	}
+}
+
+func TestCreateLogFromScheduleName(t *testing.T) {
+	env := newTestEnv(t)
+	userID := uuid.New()
+	plantID := env.addPlant(userID, "Samambaia")
+
+	inherited := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Name: ptr("Adubação orgânica")})
+	l := createLog(t, env.svc, userID, CreateLogInput{ScheduleID: &inherited.ID, PerformedAt: at(0)})
+	if l.Name == nil || *l.Name != "Adubação orgânica" {
+		t.Errorf("esperava name herdado do agendamento, obteve %v", l.Name)
+	}
+
+	own := createSchedule(t, env.svc, userID, ScheduleInput{PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Name: ptr("Adubação orgânica")})
+	l = createLog(t, env.svc, userID, CreateLogInput{ScheduleID: &own.ID, PerformedAt: at(0), Name: ptr("Adubação com NPK")})
+	if l.Name == nil || *l.Name != "Adubação com NPK" {
+		t.Errorf("esperava o name informado na execução, obteve %v", l.Name)
+	}
+}
+
 func TestCreateScheduleWithPastDueIsOverdue(t *testing.T) {
 	env := newTestEnv(t)
 	userID := uuid.New()
@@ -392,6 +444,7 @@ func TestCreateScheduleValidation(t *testing.T) {
 		"sem tipo":          {PlantID: &plantID, DueAt: at(time.Hour)},
 		"sem prazo":         {PlantID: &plantID, TypeID: &env.adubacao},
 		"notes muito longo": {PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Notes: ptr(strings.Repeat("a", 2001))},
+		"name muito longo":  {PlantID: &plantID, TypeID: &env.adubacao, DueAt: at(time.Hour), Name: ptr(strings.Repeat("a", 101))},
 	}
 
 	for name, input := range tests {
@@ -520,6 +573,7 @@ func TestCreateLogValidation(t *testing.T) {
 		"sem planta nem agendamento": {TypeID: &env.adubacao, PerformedAt: at(0)},
 		"sem tipo nem agendamento":   {PlantID: &plantID, PerformedAt: at(0)},
 		"sem data":                   {PlantID: &plantID, TypeID: &env.adubacao},
+		"name muito longo":           {PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(0), Name: ptr(strings.Repeat("a", 101))},
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {

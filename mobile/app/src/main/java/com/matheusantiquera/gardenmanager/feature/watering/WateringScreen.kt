@@ -1,5 +1,6 @@
 package com.matheusantiquera.gardenmanager.feature.watering
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +70,7 @@ fun WateringScreen(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val history by viewModel.history.state.collectAsStateWithLifecycle()
     val actions by viewModel.actions.state.collectAsStateWithLifecycle()
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Recarrega sempre que a tela volta a aparecer (ao abrir, ao voltar da edição ou de outra aba).
@@ -84,6 +87,10 @@ fun WateringScreen(
         snackbarHostState = snackbarHostState,
     )
     ShowOneShotMessage(message = actions.error?.asString(), onShown = viewModel.actions::clearError, snackbarHostState = snackbarHostState)
+    ShowBatchRegistered(count = selection.registeredCount, onShown = viewModel::clearBatchRegistered, snackbarHostState = snackbarHostState)
+
+    // O voltar do sistema sai do modo seleção antes de sair da aba.
+    BackHandler(enabled = selection.active, onBack = viewModel::onSelectCancel)
 
     WateringContent(
         tab = tab,
@@ -96,7 +103,24 @@ fun WateringScreen(
         onRetry = viewModel::load,
         onWater = viewModel::onWater,
         onWateringClick = onWateringClick,
+        selection = selection,
+        onSelectStart = viewModel::onSelectStart,
+        onToggle = viewModel::onToggle,
+        onSelectAll = viewModel::onSelectAll,
+        onSelectCancel = viewModel::onSelectCancel,
+        onBatchClick = viewModel::onBatchClick,
     )
+
+    selection.dialog?.let { dialog ->
+        BatchWateringDialog(
+            count = selection.selected.size,
+            state = dialog,
+            onDateChange = viewModel::onBatchDateChange,
+            onTimeChange = viewModel::onBatchTimeChange,
+            onConfirm = viewModel::onBatchConfirm,
+            onDismiss = viewModel::onBatchDismiss,
+        )
+    }
 }
 
 @Composable
@@ -111,6 +135,12 @@ internal fun WateringContent(
     onRetry: () -> Unit,
     onWater: (String) -> Unit,
     onWateringClick: (Watering) -> Unit,
+    selection: WateringSelectionState = WateringSelectionState(),
+    onSelectStart: () -> Unit = {},
+    onToggle: (String) -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onSelectCancel: () -> Unit = {},
+    onBatchClick: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val nearEnd by remember {
@@ -126,6 +156,7 @@ internal fun WateringContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { if (selection.active) SelectionBottomBar(selectedCount = selection.selected.size, onWater = onBatchClick) },
     ) { innerPadding ->
         LazyColumn(
             state = listState,
@@ -136,12 +167,32 @@ internal fun WateringContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "header") {
-                Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.watering_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                val plants = (status as? WateringStatusState.Loaded)?.items.orEmpty()
+                if (selection.active) {
+                    // No modo seleção, o cabeçalho de seleção toma o lugar do título e das abas.
+                    SelectionHeader(
+                        selectedCount = selection.selected.size,
+                        allSelected = plants.isNotEmpty() && selection.selected.size == plants.size,
+                        onCancel = onSelectCancel,
+                        onSelectAll = onSelectAll,
+                        modifier = Modifier.padding(start = 8.dp, end = 12.dp),
                     )
+                    return@item
+                }
+                Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.watering_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (tab == WateringTab.Plants && plants.isNotEmpty()) {
+                            TextButton(onClick = onSelectStart) {
+                                Text(text = stringResource(R.string.watering_select), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
                     PillTabs(
                         options = listOf(stringResource(R.string.watering_tab_plants), stringResource(R.string.watering_tab_history)),
                         selectedIndex = tab.ordinal,
@@ -151,7 +202,7 @@ internal fun WateringContent(
             }
 
             when (tab) {
-                WateringTab.Plants -> plantsContent(status, wateringPlantIds, onRetry, onWater)
+                WateringTab.Plants -> plantsContent(status, wateringPlantIds, selection, onRetry, onWater, onToggle)
                 WateringTab.History -> historyContent(history, onRetry, onWateringClick)
             }
 
@@ -169,8 +220,10 @@ internal fun WateringContent(
 private fun LazyListScope.plantsContent(
     state: WateringStatusState,
     wateringPlantIds: Set<String>,
+    selection: WateringSelectionState,
     onRetry: () -> Unit,
     onWater: (String) -> Unit,
+    onToggle: (String) -> Unit,
 ) {
     when (state) {
         WateringStatusState.Loading -> item(key = "loading") { LoadingState(modifier = Modifier.fillMaxWidth()) }
@@ -199,6 +252,9 @@ private fun LazyListScope.plantsContent(
                     status = item,
                     watering = item.plantId in wateringPlantIds,
                     onWater = { onWater(item.plantId) },
+                    selecting = selection.active,
+                    selected = item.plantId in selection.selected,
+                    onToggle = { onToggle(item.plantId) },
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -240,14 +296,32 @@ private fun LazyListScope.historyContent(
     }
 }
 
-/** Planta, há quanto tempo foi regada e o botão de regar. */
+/**
+ * Planta, há quanto tempo foi regada e o botão de regar. No modo seleção ([selecting]), a caixa de seleção
+ * toma o lugar do botão, o toque na linha marca ou desmarca e a linha marcada ganha o contorno azul.
+ */
 @Composable
-private fun StatusRow(status: PlantWateringStatus, watering: Boolean, onWater: () -> Unit, modifier: Modifier = Modifier) {
+private fun StatusRow(
+    status: PlantWateringStatus,
+    watering: Boolean,
+    onWater: () -> Unit,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val border = if (selecting && selected) {
+        BorderStroke(2.dp, GardenTheme.colors.water)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
     Surface(
+        onClick = onToggle,
+        enabled = selecting,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = border,
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 10.dp, bottom = 12.dp),
@@ -269,11 +343,19 @@ private fun StatusRow(status: PlantWateringStatus, watering: Boolean, onWater: (
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            WaterButton(
-                onClick = onWater,
-                contentDescription = stringResource(R.string.watering_water_named, status.plantName),
-                loading = watering,
-            )
+            if (selecting) {
+                SelectCheck(
+                    checked = selected,
+                    onClick = onToggle,
+                    contentDescription = stringResource(R.string.watering_select_named, status.plantName),
+                )
+            } else {
+                WaterButton(
+                    onClick = onWater,
+                    contentDescription = stringResource(R.string.watering_water_named, status.plantName),
+                    loading = watering,
+                )
+            }
         }
     }
 }
@@ -309,6 +391,33 @@ private fun HistoryRow(watering: Watering, onClick: () -> Unit, modifier: Modifi
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun WateringSelectionPreview() {
+    val now = LocalDateTime.now()
+    GardenTheme(darkTheme = false) {
+        WateringContent(
+            tab = WateringTab.Plants,
+            status = WateringStatusState.Loaded(
+                listOf(
+                    PlantWateringStatus("p1", "Alecrim", null),
+                    PlantWateringStatus("p2", "Monstrinha", now.minusDays(5)),
+                    PlantWateringStatus("p3", "Jiboia", now.minusDays(1)),
+                ),
+            ),
+            history = PagedState.Loading,
+            wateringPlantIds = emptySet(),
+            snackbarHostState = SnackbarHostState(),
+            onTabSelected = {},
+            onLoadMore = {},
+            onRetry = {},
+            onWater = {},
+            onWateringClick = {},
+            selection = WateringSelectionState(active = true, selected = setOf("p1", "p2")),
+        )
     }
 }
 

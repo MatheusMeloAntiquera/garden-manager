@@ -19,6 +19,8 @@ data class MaintenanceSchedule(
     val dueAt: LocalDateTime,
     /** Calculado pela API: o prazo já passou. */
     val overdue: Boolean,
+    /** Nome opcional dado pelo usuário, para distinguir manutenções do mesmo tipo. */
+    val name: String? = null,
     val notes: String? = null,
 )
 
@@ -32,6 +34,8 @@ data class MaintenanceLog(
     val performedAt: LocalDateTime,
     /** Nasceu de um agendamento (que foi excluído ao registrá-la). */
     val fromSchedule: Boolean = false,
+    /** Nome opcional dado pelo usuário, para distinguir manutenções do mesmo tipo. */
+    val name: String? = null,
     val notes: String? = null,
 )
 
@@ -55,11 +59,12 @@ data class MaintenancePage<T>(
 /** Itens por página nas listas da Agenda. A tela carrega a próxima ao chegar perto do fim. */
 const val MAINTENANCE_PAGE_SIZE = 20
 
-/** Dados de um agendamento para criar ou editar. Espera as observações já normalizadas. */
+/** Dados de um agendamento para criar ou editar. Espera nome e observações já normalizados. */
 data class ScheduleInput(
     val plantId: String,
     val typeId: String,
     val dueAt: LocalDateTime,
+    val name: String?,
     val notes: String?,
 )
 
@@ -71,6 +76,7 @@ data class LogInput(
     val plantId: String,
     val typeId: String,
     val performedAt: LocalDateTime,
+    val name: String?,
     val notes: String?,
     val scheduleId: String? = null,
 )
@@ -94,6 +100,7 @@ fun ScheduleResponse.toSchedule(): MaintenanceSchedule = MaintenanceSchedule(
     typeName = type.name,
     dueAt = parseMaintenanceDateTime(dueAt),
     overdue = status == STATUS_OVERDUE,
+    name = name,
     notes = notes,
 )
 
@@ -105,5 +112,6 @@ fun LogResponse.toLog(): MaintenanceLog = MaintenanceLog(
     typeName = type.name,
     performedAt = parseMaintenanceDateTime(performedAt),
     fromSchedule = createdFromSchedule,
+    name = name,
     notes = notes,
 )

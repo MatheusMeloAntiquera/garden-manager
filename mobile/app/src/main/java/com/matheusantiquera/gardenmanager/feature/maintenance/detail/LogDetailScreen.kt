@@ -49,6 +49,7 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceTypeIcon
 import com.matheusantiquera.gardenmanager.feature.maintenance.ShowMaintenanceResult
 import com.matheusantiquera.gardenmanager.feature.maintenance.formatPerformedAt
+import com.matheusantiquera.gardenmanager.feature.maintenance.title
 import java.time.LocalDateTime
 
 /**
@@ -150,9 +151,10 @@ private fun Details(log: MaintenanceLog, readOnly: Boolean, onEdit: () -> Unit, 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             MaintenanceTypeIcon(typeName = log.typeName, size = 64.dp, iconSize = 32.dp, corner = 20.dp)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = log.typeName, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                Text(text = log.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                // Com nome, o subtítulo é o tipo; sem nome, o tipo já é o título.
                 Text(
-                    text = stringResource(R.string.log_detail_subtitle),
+                    text = if (log.name == null) stringResource(R.string.log_detail_subtitle) else log.typeName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -27,7 +27,7 @@ class MaintenanceRepositoryTest {
     private val plantJson = """{"id":"p1","display_name":"Monstrinha"}"""
     private val scheduleJson =
         """{"id":"m1","plant":$plantJson,"type":{"id":"t1","name":"Adubação"},"due_at":"2026-10-08 08:00:00",""" +
-            """"notes":"Adubo diluído","status":"pending","created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}"""
+            """"name":"Adubação orgânica","notes":"Adubo diluído","status":"pending","created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}"""
     private val logJson =
         """{"id":"l1","plant":$plantJson,"type":{"id":"t1","name":"Adubação"},"created_from_schedule":true,""" +
             """"performed_at":"2026-10-07 08:40:00","notes":null}"""
@@ -72,13 +72,15 @@ class MaintenanceRepositoryTest {
     }
 
     @Test
-    fun `schedules le a pagina com planta, tipo, prazo e observacoes`() = runTest {
+    fun `schedules le a pagina com planta, tipo, prazo, nome e observacoes`() = runTest {
         server.enqueue(ok("""{"data":[$scheduleJson],"page":1,"page_size":20,"total":21}"""))
 
         val page = (repository.schedules(page = 1) as ApiResult.Success).value
 
         assertEquals(
-            MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false, notes = "Adubo diluído"),
+            MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false,
+                name = "Adubação orgânica", notes = "Adubo diluído",
+            ),
             page.items.single(),
         )
         assertTrue(page.hasMore)
@@ -117,10 +119,10 @@ class MaintenanceRepositoryTest {
     }
 
     @Test
-    fun `createSchedule envia o prazo no formato da API e deixa observacoes nulas fora`() = runTest {
+    fun `createSchedule envia o prazo no formato da API e deixa nome e observacoes nulos fora`() = runTest {
         server.enqueue(ok(scheduleJson, code = 201))
 
-        repository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 8, 8, 0), notes = null))
+        repository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 8, 8, 0), name = null, notes = null))
 
         val request = server.takeRequest()
         assertEquals("POST", request.method)
@@ -132,19 +134,19 @@ class MaintenanceRepositoryTest {
     fun `updateSchedule substitui tudo pelo id`() = runTest {
         server.enqueue(ok(scheduleJson))
 
-        repository.updateSchedule("m1", ScheduleInput("p1", "t2", LocalDateTime.of(2026, 10, 9, 9, 30), notes = "Luz"))
+        repository.updateSchedule("m1", ScheduleInput("p1", "t2", LocalDateTime.of(2026, 10, 9, 9, 30), name = "Poda", notes = "Luz"))
 
         val request = server.takeRequest()
         assertEquals("PUT", request.method)
         assertEquals("/api/v1/maintenance-schedules/m1", request.url.encodedPath)
-        assertEquals("""{"plant_id":"p1","type_id":"t2","due_at":"2026-10-09 09:30:00","notes":"Luz"}""", request.body!!.utf8())
+        assertEquals("""{"plant_id":"p1","type_id":"t2","due_at":"2026-10-09 09:30:00","name":"Poda","notes":"Luz"}""", request.body!!.utf8())
     }
 
     @Test
     fun `createLog a partir de agendamento envia o schedule_id`() = runTest {
         server.enqueue(ok(logJson, code = 201))
 
-        repository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 8, 40), notes = null, scheduleId = "m1"))
+        repository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 8, 40), name = null, notes = null, scheduleId = "m1"))
 
         assertEquals(
             """{"plant_id":"p1","type_id":"t1","schedule_id":"m1","performed_at":"2026-10-07 08:40:00"}""",
@@ -156,11 +158,11 @@ class MaintenanceRepositoryTest {
     fun `updateLog nao envia schedule_id`() = runTest {
         server.enqueue(ok(logJson))
 
-        repository.updateLog("l1", LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 8, 40), notes = "Ok", scheduleId = "ignorado"))
+        repository.updateLog("l1", LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 8, 40), name = "Poda", notes = "Ok", scheduleId = "ignorado"))
 
         val request = server.takeRequest()
         assertEquals("PUT", request.method)
-        assertEquals("""{"plant_id":"p1","type_id":"t1","performed_at":"2026-10-07 08:40:00","notes":"Ok"}""", request.body!!.utf8())
+        assertEquals("""{"plant_id":"p1","type_id":"t1","performed_at":"2026-10-07 08:40:00","name":"Poda","notes":"Ok"}""", request.body!!.utf8())
     }
 
     @Test
@@ -179,7 +181,7 @@ class MaintenanceRepositoryTest {
     fun `erro 422 da API vira falha com a mensagem`() = runTest {
         server.enqueue(ok("""{"error":"a data de execução não pode estar no futuro"}""", code = 422))
 
-        val result = repository.createLog(LogInput("p1", "t1", LocalDateTime.of(2030, 1, 1, 0, 0), null))
+        val result = repository.createLog(LogInput("p1", "t1", LocalDateTime.of(2030, 1, 1, 0, 0), null, null))
 
         assertEquals(ApiError.Http(422, "a data de execução não pode estar no futuro"), (result as ApiResult.Failure).error)
     }

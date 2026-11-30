@@ -17,17 +17,19 @@ type ScheduleInput struct {
 	PlantID *uuid.UUID              `json:"plant_id" validate:"required"`
 	TypeID  *uuid.UUID              `json:"type_id" validate:"required"`
 	DueAt   *datetime.LocalDateTime `json:"due_at" validate:"required"`
+	Name    *string                 `json:"name" validate:"omitempty,max=100"`
 	Notes   *string                 `json:"notes" validate:"omitempty,max=2000"`
 }
 
 // CreateLogInput é o corpo esperado por POST /maintenance-logs. Quando
 // schedule_id é informado, a execução registra aquele agendamento, que é
-// excluído; plant_id, type_id e notes omitidos são herdados dele.
+// excluído; plant_id, type_id, name e notes omitidos são herdados dele.
 type CreateLogInput struct {
 	PlantID     *uuid.UUID              `json:"plant_id" validate:"required_without=ScheduleID"`
 	TypeID      *uuid.UUID              `json:"type_id" validate:"required_without=ScheduleID"`
 	ScheduleID  *uuid.UUID              `json:"schedule_id"`
 	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
+	Name        *string                 `json:"name" validate:"omitempty,max=100"`
 	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
 }
 
@@ -37,6 +39,7 @@ type UpdateLogInput struct {
 	PlantID     *uuid.UUID              `json:"plant_id" validate:"required"`
 	TypeID      *uuid.UUID              `json:"type_id" validate:"required"`
 	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
+	Name        *string                 `json:"name" validate:"omitempty,max=100"`
 	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
 }
 
@@ -86,6 +89,7 @@ type ScheduleResponse struct {
 	Plant     PlantRef                 `json:"plant"`
 	Type      TypeResponse             `json:"type"`
 	DueAt     datetime.LocalDateTime   `json:"due_at"`
+	Name      *string                  `json:"name"`
 	Notes     *string                  `json:"notes"`
 	Status    domain.MaintenanceStatus `json:"status"`
 	CreatedAt time.Time                `json:"created_at"`
@@ -100,6 +104,7 @@ func NewScheduleResponse(s domain.MaintenanceSchedule, now time.Time) ScheduleRe
 		Plant:     PlantRef{ID: s.PlantID, DisplayName: s.PlantName},
 		Type:      TypeResponse{ID: s.TypeID, Name: s.TypeName},
 		DueAt:     datetime.New(s.DueAt),
+		Name:      s.Name,
 		Notes:     s.Notes,
 		Status:    s.Status(now),
 		CreatedAt: s.CreatedAt,
@@ -114,6 +119,7 @@ type LogResponse struct {
 	Type                TypeResponse           `json:"type"`
 	CreatedFromSchedule bool                   `json:"created_from_schedule"`
 	PerformedAt         datetime.LocalDateTime `json:"performed_at"`
+	Name                *string                `json:"name"`
 	Notes               *string                `json:"notes"`
 	CreatedAt           time.Time              `json:"created_at"`
 	UpdatedAt           time.Time              `json:"updated_at"`
@@ -127,6 +133,7 @@ func NewLogResponse(l domain.MaintenanceLog) LogResponse {
 		Type:                TypeResponse{ID: l.TypeID, Name: l.TypeName},
 		CreatedFromSchedule: l.CreatedFromSchedule,
 		PerformedAt:         datetime.New(l.PerformedAt),
+		Name:                l.Name,
 		Notes:               l.Notes,
 		CreatedAt:           l.CreatedAt,
 		UpdatedAt:           l.UpdatedAt,

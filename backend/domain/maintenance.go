@@ -34,6 +34,7 @@ type MaintenanceSchedule struct {
 	PlantID uuid.UUID
 	TypeID  uuid.UUID
 	DueAt   time.Time // prazo para execução
+	Name    *string   // nome opcional dado pelo usuário
 	Notes   *string
 
 	// TypeName e PlantName só são preenchidos nas leituras do repositório
@@ -66,6 +67,7 @@ type MaintenanceLog struct {
 	CreatedFromSchedule bool
 
 	PerformedAt time.Time
+	Name        *string // nome opcional dado pelo usuário
 	Notes       *string
 
 	// TypeName e PlantName só são preenchidos nas leituras do repositório.

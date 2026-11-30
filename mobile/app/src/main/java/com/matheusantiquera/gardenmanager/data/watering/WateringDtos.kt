@@ -29,6 +29,17 @@ data class CreateWateringRequest(
 )
 
 @Serializable
+data class CreateWateringBatchRequest(
+    @SerialName("plant_ids") val plantIds: List<String>,
+    @SerialName("performed_at") val performedAt: String,
+)
+
+@Serializable
+data class WateringBatchResponse(
+    val data: List<WateringResponse>,
+)
+
+@Serializable
 data class UpdateWateringRequest(
     @SerialName("performed_at") val performedAt: String,
 )
