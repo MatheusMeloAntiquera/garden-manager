@@ -731,6 +731,33 @@
       "settingFollowRedirects": "global"
     },
     {
+      "_id": "req_maintenance_logs_create_batch",
+      "_type": "request",
+      "parentId": "fld_maintenances",
+      "name": "Create Maintenance Logs (batch)",
+      "description": "Registra a mesma execução para várias plantas, uma por planta, tudo ou nada. plant_ids (1 a 100, sem repetidos, plantas ativas do usuário), type_id e performed_at são obrigatórios; performed_at não pode estar no futuro. Responde 201 com as execuções criadas em data, na ordem de plant_ids.",
+      "method": "POST",
+      "url": "{{ _.base_url }}/api/v1/maintenance-logs/batch",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"name\": \"Adubação orgânica\"\n}"
+      },
+      "headers": [
+        { "name": "Content-Type", "value": "application/json" },
+        { "name": "Authorization", "value": "Bearer {{ _.access_token }}" }
+      ],
+      "parameters": [],
+      "authentication": {},
+      "metaSortKey": 8.5,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global"
+    },
+    {
       "_id": "req_maintenance_logs_list",
       "_type": "request",
       "parentId": "fld_maintenances",

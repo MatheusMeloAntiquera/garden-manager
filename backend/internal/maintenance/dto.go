@@ -33,6 +33,17 @@ type CreateLogInput struct {
 	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
 }
 
+// CreateLogBatchInput é o corpo esperado por POST /maintenance-logs/batch: a
+// mesma execução (tipo, data, nome e observações) para cada planta, sem
+// repetir planta. Não conclui agendamentos.
+type CreateLogBatchInput struct {
+	PlantIDs    []uuid.UUID             `json:"plant_ids" validate:"required,min=1,max=100,unique"`
+	TypeID      *uuid.UUID              `json:"type_id" validate:"required"`
+	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
+	Name        *string                 `json:"name" validate:"omitempty,max=100"`
+	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
+}
+
 // UpdateLogInput é o corpo esperado por PUT /maintenance-logs/{id}.
 // created_from_schedule é definido só na criação e não pode ser alterado.
 type UpdateLogInput struct {
@@ -123,6 +134,12 @@ type LogResponse struct {
 	Notes               *string                `json:"notes"`
 	CreatedAt           time.Time              `json:"created_at"`
 	UpdatedAt           time.Time              `json:"updated_at"`
+}
+
+// LogBatchResponse é o corpo retornado por POST /maintenance-logs/batch: as
+// execuções criadas, na ordem de plant_ids.
+type LogBatchResponse struct {
+	Data []LogResponse `json:"data"`
 }
 
 // NewLogResponse converte um domain.MaintenanceLog em LogResponse.

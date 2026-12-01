@@ -39,8 +39,11 @@ data class LogFormUiState(
     val createdFromSchedule: Boolean = false,
     val isLoading: Boolean = true,
     val loadError: UiText? = null,
-    /** A planta é fixa: o formulário só mostra o nome. */
+    /** Ao editar e ao concluir, a planta é fixa: o formulário só mostra o nome dela ([plantName]). */
     val plantName: String = "",
+    /** Registro novo: as plantas escolhidas, que recebem uma execução cada. */
+    val plants: List<PickedPlant> = emptyList(),
+    val plantsError: UiText? = null,
     val types: List<MaintenanceType> = emptyList(),
     val typeId: String? = null,
     val date: LocalDate,
@@ -54,7 +57,10 @@ data class LogFormUiState(
     /** Erro geral ao salvar. */
     val error: UiText? = null,
     val isSaving: Boolean = false,
-)
+) {
+    /** Registro novo: escolhe uma ou mais plantas. Editar e concluir mantêm a planta fixa. */
+    val choosesPlants: Boolean get() = !isEditing && !isFromSchedule
+}
 
 @HiltViewModel
 class LogFormViewModel @Inject constructor(
@@ -64,9 +70,14 @@ class LogFormViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
 
-    private val plantId: String = checkNotNull(savedStateHandle[ARG_PLANT_ID]) { "LogFormRoute sem plantId" }
+    /** Planta de onde o formulário foi aberto: fixa ao editar e ao concluir; no registro novo, já vem marcada. */
+    private val plantId: String? = savedStateHandle[ARG_PLANT_ID]
     private val logId: String? = savedStateHandle[ARG_ID]
     private val scheduleId: String? = savedStateHandle[ARG_SCHEDULE_ID]
+
+    init {
+        require(plantId != null || (logId == null && scheduleId == null)) { "LogFormRoute de edição ou conclusão sem plantId" }
+    }
 
     private val _uiState = MutableStateFlow(
         now().let {
@@ -77,6 +88,11 @@ class LogFormViewModel @Inject constructor(
 
     private val _events = Channel<MaintenanceFormEvent>(Channel.BUFFERED)
     val events: Flow<MaintenanceFormEvent> = _events.receiveAsFlow()
+
+    /** "Adicionar plantas": a marcação da janela substitui as plantas escolhidas. */
+    val picker = PlantPicker(plantRepository, viewModelScope) { picked ->
+        _uiState.update { it.copy(plants = picked, plantsError = null, error = null) }
+    }
 
     init {
         load()
@@ -89,12 +105,12 @@ class LogFormViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, loadError = null) }
         viewModelScope.launch {
             val types = async { maintenanceRepository.types() }
-            val plant = async { plantRepository.get(plantId) }
+            val plant = plantId?.let { id -> async { plantRepository.get(id) } }
             val schedule = scheduleId?.let { id -> async { maintenanceRepository.getSchedule(id) } }
             val log = logId?.let { id -> async { maintenanceRepository.getLog(id) } }
 
             val typesResult = types.await()
-            val plantResult = plant.await()
+            val plantResult = plant?.await()
             val scheduleResult = schedule?.await()
             val logResult = log?.await()
 
@@ -107,10 +123,17 @@ class LogFormViewModel @Inject constructor(
 
             val loadedSchedule = (scheduleResult as? ApiResult.Success)?.value
             val loadedLog = (logResult as? ApiResult.Success)?.value
+            val loadedPlant = (plantResult as? ApiResult.Success)?.value
             _uiState.update { state ->
                 val loaded = state.copy(
                     isLoading = false,
-                    plantName = (plantResult as ApiResult.Success).value.displayName,
+                    plantName = loadedPlant?.displayName.orEmpty(),
+                    // Registro novo aberto de uma planta: ela já vem escolhida (uma recarga mantém a escolha).
+                    plants = if (state.choosesPlants && state.plants.isEmpty() && loadedPlant != null) {
+                        listOf(PickedPlant(loadedPlant.id, loadedPlant.displayName))
+                    } else {
+                        state.plants
+                    },
                     types = (typesResult as ApiResult.Success).value,
                 )
                 when {
@@ -132,6 +155,16 @@ class LogFormViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onAddPlants() {
+        val current = _uiState.value
+        if (!current.choosesPlants || current.isSaving || current.isLoading) return
+        picker.open(current.plants)
+    }
+
+    fun onRemovePlant(plantId: String) = _uiState.update { state ->
+        if (state.isSaving) state else state.copy(plants = state.plants.filterNot { it.id == plantId }, error = null)
     }
 
     fun onTypeChange(typeId: String) = _uiState.update { it.copy(typeId = typeId, typeError = null, error = null) }
@@ -158,13 +191,18 @@ class LogFormViewModel @Inject constructor(
         }
         val nameError = if (MaintenanceFormValidator.isNameTooLong(current.name)) UiText.Resource(R.string.validation_maintenance_name_too_long) else null
         val notesError = if (MaintenanceFormValidator.isNotesTooLong(current.notes)) UiText.Resource(R.string.validation_notes_too_long) else null
-        if (typeId == null || dateTimeError != null || nameError != null || notesError != null) {
-            _uiState.update { it.copy(typeError = typeError, dateTimeError = dateTimeError, nameError = nameError, notesError = notesError) }
+        // Registro novo: as plantas escolhidas; editar e concluir: a planta fixa da rota.
+        val plantIds = if (current.choosesPlants) current.plants.map { it.id } else listOfNotNull(plantId)
+        val plantsError = if (plantIds.isEmpty()) UiText.Resource(R.string.validation_maintenance_plants_required) else null
+        if (typeId == null || dateTimeError != null || nameError != null || notesError != null || plantsError != null) {
+            _uiState.update {
+                it.copy(typeError = typeError, dateTimeError = dateTimeError, nameError = nameError, notesError = notesError, plantsError = plantsError)
+            }
             return
         }
 
         val input = LogInput(
-            plantId = plantId,
+            plantId = plantIds.first(),
             typeId = typeId,
             performedAt = performedAt,
             name = MaintenanceFormValidator.normalize(current.name),
@@ -173,13 +211,18 @@ class LogFormViewModel @Inject constructor(
         )
         _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            val result = withMinimumDuration {
-                if (logId == null) maintenanceRepository.createLog(input) else maintenanceRepository.updateLog(logId, input)
+            // Uma planta segue pelo registro de sempre; várias vão de uma vez, tudo ou nada.
+            val (result, done) = withMinimumDuration {
+                when {
+                    logId != null -> maintenanceRepository.updateLog(logId, input) to MaintenanceResult.LogUpdated
+                    plantIds.size == 1 -> maintenanceRepository.createLog(input) to MaintenanceResult.LogCreated
+                    else -> maintenanceRepository.createLogs(plantIds, input) to MaintenanceResult.LogsCreated
+                }
             }
             when (result) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(isSaving = false) }
-                    _events.send(MaintenanceFormEvent.Done(if (logId == null) MaintenanceResult.LogCreated else MaintenanceResult.LogUpdated))
+                    _events.send(MaintenanceFormEvent.Done(done))
                 }
                 is ApiResult.Failure -> _uiState.update { it.copy(isSaving = false, error = result.error.toUiText()) }
             }

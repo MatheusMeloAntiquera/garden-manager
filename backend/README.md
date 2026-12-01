@@ -288,6 +288,7 @@ Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `stat
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/api/v1/maintenance-logs` | Registra uma execução (`201`); com `schedule_id`, exclui o agendamento |
+| POST | `/api/v1/maintenance-logs/batch` | Registra a mesma execução para várias plantas, uma por planta, tudo ou nada (`201` com `data`: as execuções criadas, na ordem de `plant_ids`) |
 | GET | `/api/v1/maintenance-logs` | Lista as execuções do usuário, da mais recente para a mais antiga |
 | GET | `/api/v1/maintenance-logs/{id}` | Retorna uma execução |
 | PUT | `/api/v1/maintenance-logs/{id}` | Substitui planta, tipo, data de execução, nome e observações |
@@ -307,6 +308,8 @@ A resposta traz `created_from_schedule` (**criado por agendamento**), definido p
 O registro da execução e a exclusão do agendamento acontecem numa única transação. Informar um agendamento que já foi executado (e, portanto, excluído) responde `422`.
 
 Erros específicos (`422`): planta, tipo ou agendamento inexistentes (ou de outro usuário), planta/tipo diferentes dos do agendamento, planta arquivada (ao criar um agendamento ou uma execução, inclusive concluindo um agendamento) ou `performed_at` no futuro.
+
+**Várias plantas** (`POST /maintenance-logs/batch`): o corpo troca `plant_id` por `plant_ids` (de 1 a 100 plantas do próprio usuário, ativas e sem repetir) e não aceita `schedule_id`; `type_id`, `performed_at`, `name` e `notes` seguem as regras acima e valem para todas. Cada planta ganha a sua execução, editável e excluível sozinha, com `created_from_schedule: false`. A gravação é tudo ou nada, numa transação: basta uma planta inexistente, de outro usuário ou arquivada para responder `422` sem gravar nada.
 
 Planta arquivada não recebe agendamentos nem execuções novas, mas o que ela já tinha continua podendo ser listado, editado e excluído.
 
@@ -449,6 +452,9 @@ curl -X POST http://localhost:8080/api/v1/maintenance-logs   -H "Authorization: 
 
 # Registrar uma execução sem agendamento
 curl -X POST http://localhost:8080/api/v1/maintenance-logs   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","performed_at":"2026-10-01 18:00:00","notes":"Poda das folhas secas"}'
+
+# Registrar a mesma manutenção para várias plantas
+curl -X POST http://localhost:8080/api/v1/maintenance-logs/batch   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>","<outra_plant_id>"],"type_id":"<type_id>","performed_at":"2026-10-01 18:00:00","name":"Adubação orgânica"}'
 
 # Listar execuções de outubro
 curl "http://localhost:8080/api/v1/maintenance-logs?performed_from=2026-10-01%2000:00:00&performed_to=2026-10-31%2023:59:59"   -H "Authorization: Bearer <access_token>"

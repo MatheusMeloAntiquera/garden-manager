@@ -2,7 +2,7 @@
   "v": 3,
   "attachments": {},
   "boards": {
-    "Agenda.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Agenda de manutenções", "w": 390, "x": 940, "y": 2444 },
+    "Agenda.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Manutenções", "w": 390, "x": 940, "y": 2444 },
     "Ambientes.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Ambientes", "w": 390, "x": 940, "y": 1180 },
     "Cadastro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Cadastro", "w": 390, "x": 470, "y": 1180 },
     "DetalhePlanta.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe da planta", "w": 390, "x": 0, "y": 2444 },
@@ -28,13 +28,13 @@
     "ExcluindoPlanta.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Excluindo planta", "w": 390, "x": 1410, "y": 5636 },
     "PlantaCriada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Plantas: mensagem de criada", "w": 390, "x": 1880, "y": 5636 },
     "DetalhePlantaArquivada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe da planta arquivada", "w": 390, "x": 3760, "y": 6600 },
-    "AgendaHistorico.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Agenda: histórico", "w": 390, "x": 0, "y": 6600 },
+    "AgendaHistorico.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Manutenções: histórico", "w": 390, "x": 0, "y": 6600 },
     "FormAgendamento.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Agendar manutenção", "w": 390, "x": 470, "y": 6600 },
     "FormRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Registrar manutenção", "w": 390, "x": 940, "y": 6600 },
     "SalvandoManutencao.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Salvando agendamento", "w": 390, "x": 1410, "y": 6600 },
     "SalvandoRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Salvando registro", "w": 390, "x": 1880, "y": 6600 },
     "ManutencaoAgendada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe da planta: mensagem de agendada", "w": 390, "x": 2350, "y": 6600 },
-    "ManutencaoRegistrada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Agenda: mensagem de registrada", "w": 390, "x": 2820, "y": 6600 },
+    "ManutencaoRegistrada.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Manutenções: mensagem de registrada", "w": 390, "x": 2820, "y": 6600 },
     "DetalheRegistro.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Detalhe do registro", "w": 390, "x": 3290, "y": 6600 },
     "Regas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas", "w": 390, "x": 0, "y": 8044 },
     "RegasHistorico.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: histórico", "w": 390, "x": 470, "y": 8044 },
@@ -43,18 +43,21 @@
     "ConfirmarExcluirRega.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Confirmar: excluir rega", "w": 390, "x": 1880, "y": 8044 },
     "RegasSelecao.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: selecionar plantas", "w": 390, "x": 2350, "y": 8044 },
     "RegarVarias.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regar várias plantas", "w": 390, "x": 2820, "y": 8044 },
-    "RegasRegistradas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: mensagem de várias registradas", "w": 390, "x": 3290, "y": 8044 }
+    "RegasRegistradas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Regas: mensagem de várias registradas", "w": 390, "x": 3290, "y": 8044 },
+    "RegistrarVarias.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Registrar manutenção em várias plantas", "w": 390, "x": 4230, "y": 6600 },
+    "EscolherPlantas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Escolher plantas", "w": 390, "x": 4700, "y": 6600 },
+    "ManutencoesRegistradas.dc.html": { "h": 844, "is_interactive": true, "radius": 28, "title": "Manutenções: mensagem de várias registradas", "w": 390, "x": 5170, "y": 6600 }
   },
   "createdOnFiles": { "at": "2026-10-01T12:00:00Z", "v": 1 },
   "designSystems": [],
   "launch": { "view": "canvas" },
   "notes": {
     "linhaA": { "kind": "title1", "maxW": 1800, "text": "Acesso, ambientes e plantas", "w": 240, "x": 0, "y": 880 },
-    "linhaB": { "kind": "title1", "maxW": 1800, "text": "Planta, agenda e perfil", "w": 240, "x": 0, "y": 2144 },
+    "linhaB": { "kind": "title1", "maxW": 1800, "text": "Planta, manutenções e perfil", "w": 240, "x": 0, "y": 2144 },
     "linhaC": { "kind": "title1", "maxW": 3210, "text": "Edição e exclusões", "w": 240, "x": 0, "y": 3408 },
     "linhaD": { "kind": "title1", "maxW": 2270, "text": "Ambientes: telas e estados novos", "w": 240, "x": 0, "y": 4372 },
     "linhaE": { "kind": "title1", "maxW": 2270, "text": "Plantas: telas e estados novos", "w": 240, "x": 0, "y": 5336 },
-    "linhaF": { "kind": "title1", "maxW": 4150, "text": "Manutenções: histórico, formulários e estados novos", "w": 240, "x": 0, "y": 6300 },
+    "linhaF": { "kind": "title1", "maxW": 5560, "text": "Manutenções: histórico, formulários e estados novos", "w": 240, "x": 0, "y": 6300 },
     "linhaG": { "kind": "title1", "maxW": 3680, "text": "Regas", "w": 240, "x": 0, "y": 7744 },
     "paleta": { "kind": "title1", "maxW": 1200, "text": "Paleta e tipografia", "w": 240, "x": 0, "y": -300 }
   },
@@ -100,7 +103,10 @@
     "ConfirmarExcluirRega.dc.html",
     "RegasSelecao.dc.html",
     "RegarVarias.dc.html",
-    "RegasRegistradas.dc.html"
+    "RegasRegistradas.dc.html",
+    "RegistrarVarias.dc.html",
+    "EscolherPlantas.dc.html",
+    "ManutencoesRegistradas.dc.html"
   ],
   "pages": [],
   "title": "Garden Manager — Telas do App"

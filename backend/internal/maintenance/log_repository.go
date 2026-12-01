@@ -75,6 +75,74 @@ func (r *postgresLogRepository) CreateFromSchedule(ctx context.Context, log doma
 	return created, nil
 }
 
+func (r *postgresLogRepository) CreateBatch(ctx context.Context, log domain.MaintenanceLog, plantIDs []uuid.UUID) ([]domain.MaintenanceLog, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("iniciando transação: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // sem efeito depois do Commit
+
+	// Confere as plantas antes de gravar para devolver o erro certo. O FOR
+	// SHARE impede que uma delas seja arquivada ou excluída até o commit.
+	const checkQuery = `
+		SELECT count(*), count(*) FILTER (WHERE active)
+		FROM (
+			SELECT p.active FROM plants p
+			WHERE p.id = ANY($1) AND p.user_id = $2
+			FOR SHARE
+		) owned`
+
+	var found, active int
+	if err := tx.QueryRow(ctx, checkQuery, plantIDs, log.UserID).Scan(&found, &active); err != nil {
+		return nil, fmt.Errorf("conferindo plantas das execuções: %w", err)
+	}
+	switch {
+	case found < len(plantIDs):
+		return nil, ErrInvalidPlant
+	case active < found:
+		return nil, ErrArchivedPlant
+	}
+
+	// Insere todas de uma vez e devolve com o tipo e a planta, na ordem de
+	// plantIDs.
+	const insertQuery = `
+		WITH ids AS (
+			SELECT id, ord FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ord)
+		), m AS (
+			INSERT INTO maintenance_logs (user_id, plant_id, type_id, created_from_schedule, performed_at, name, notes)
+			SELECT $2, id, $3, false, $4, $5, $6 FROM ids
+			RETURNING ` + logReturningColumns + `
+		)
+		SELECT ` + logColumns + `
+		FROM m ` + logJoins + `
+		JOIN ids ON ids.id = m.plant_id
+		ORDER BY ids.ord`
+
+	rows, err := tx.Query(ctx, insertQuery, plantIDs, log.UserID, log.TypeID, log.PerformedAt, log.Name, log.Notes)
+	if err != nil {
+		return nil, fmt.Errorf("inserindo execuções de manutenção: %w", err)
+	}
+	created := make([]domain.MaintenanceLog, 0, len(plantIDs))
+	for rows.Next() {
+		l, err := scanLog(rows)
+		if err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("lendo execução inserida: %w", err)
+		}
+		created = append(created, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("inserindo execuções de manutenção: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("confirmando transação: %w", err)
+	}
+
+	return created, nil
+}
+
 func insertLog(ctx context.Context, q querier, log domain.MaintenanceLog) (domain.MaintenanceLog, error) {
 	const query = `
 		WITH m AS (

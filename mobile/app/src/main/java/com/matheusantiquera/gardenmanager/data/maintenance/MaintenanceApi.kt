@@ -70,6 +70,10 @@ interface MaintenanceApi {
     @POST("maintenance-logs")
     suspend fun createLog(@Body body: CreateLogRequest): LogResponse
 
+    /** A mesma execução para várias plantas, tudo ou nada: as execuções criadas voltam na ordem de plant_ids. */
+    @POST("maintenance-logs/batch")
+    suspend fun createLogBatch(@Body body: CreateLogBatchRequest): LogBatchResponse
+
     @PUT("maintenance-logs/{id}")
     suspend fun updateLog(@Path("id") id: String, @Body body: UpdateLogRequest): LogResponse
 

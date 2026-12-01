@@ -13,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.matheusantiquera.gardenmanager.R
@@ -50,17 +51,23 @@ fun WaterButton(onClick: () -> Unit, contentDescription: String, loading: Boolea
 }
 
 /**
- * Caixa de seleção redonda do modo seleção, no lugar do [WaterButton]: azul com o check quando [checked],
- * só o contorno quando não. Ocupa os mesmos 44dp para a linha não mudar de altura.
+ * Caixa de seleção redonda do modo seleção, no lugar do [WaterButton]: preenchida com [checkedColor] (o azul da
+ * água, por padrão) e o check quando [checked], só o contorno quando não. Ocupa 44dp, como o botão de regar,
+ * para a linha não mudar de altura.
  */
 @Composable
-fun SelectCheck(checked: Boolean, onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
-    val colors = GardenTheme.colors
+fun SelectCheck(
+    checked: Boolean,
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    checkedColor: Color = GardenTheme.colors.water,
+) {
     IconButton(onClick = onClick, modifier = modifier.size(44.dp)) {
         Surface(
             modifier = Modifier.size(26.dp),
             shape = CircleShape,
-            color = if (checked) colors.water else MaterialTheme.colorScheme.surface,
+            color = if (checked) checkedColor else MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.surface,
             border = if (checked) null else BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
         ) {

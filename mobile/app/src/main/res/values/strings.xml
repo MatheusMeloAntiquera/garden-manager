@@ -15,7 +15,7 @@
     <!-- Navegação -->
     <string name="nav_environments">Ambientes</string>
     <string name="nav_plants">Plantas</string>
-    <string name="nav_schedule">Agenda</string>
+    <string name="nav_schedule">Manutenções</string>
     <string name="nav_watering">Regas</string>
     <string name="nav_profile">Perfil</string>
 
@@ -241,15 +241,16 @@
     <string name="species_picker_empty_description">Confira o texto da busca ou tente pelo nome científico.</string>
     <string name="species_picker_selected">Selecionada</string>
 
-    <!-- Agenda -->
-    <string name="schedule_title">Agenda</string>
+    <!-- Manutenções (antiga Agenda) -->
+    <string name="schedule_title">Manutenções</string>
+    <string name="schedule_register">Registrar</string>
     <string name="schedule_tab_pending">Pendentes</string>
     <string name="schedule_tab_history">Histórico</string>
     <string name="schedule_group_overdue">Atrasadas</string>
     <string name="schedule_group_this_week">Esta semana</string>
     <string name="schedule_group_later">Mais tarde</string>
     <string name="schedule_complete">Concluir %1$s de %2$s</string>
-    <string name="schedule_load_error">Não foi possível carregar a agenda.</string>
+    <string name="schedule_load_error">Não foi possível carregar as manutenções.</string>
     <string name="schedule_empty_pending_title">Nada pendente</string>
     <string name="schedule_empty_pending_description">Agende uma manutenção pelo botão “Agendar” no detalhe de uma planta.</string>
     <string name="schedule_empty_history_title">Nenhuma manutenção registrada</string>
@@ -283,6 +284,7 @@
     <string name="maintenance_schedule_updated">Agendamento atualizado</string>
     <string name="maintenance_schedule_deleted">Agendamento excluído</string>
     <string name="maintenance_log_created">Manutenção registrada</string>
+    <string name="maintenance_logs_created">Manutenções registradas</string>
     <string name="maintenance_log_updated">Registro atualizado</string>
     <string name="maintenance_log_deleted">Registro excluído</string>
 
@@ -321,6 +323,23 @@
     <string name="field_maintenance_name_placeholder">Ex.: Adubação orgânica</string>
     <string name="field_maintenance_notes_placeholder">Ex.: Adubo líquido diluído</string>
     <string name="validation_maintenance_name_too_long">O nome pode ter no máximo 100 caracteres.</string>
+    <!-- Plantas do registro novo de manutenção e a janela de escolha. -->
+    <string name="log_form_plants">Plantas</string>
+    <string name="log_form_plants_add">Adicionar plantas</string>
+    <!-- Descrição do chip de uma planta escolhida, lida pelo leitor de tela: tocar remove a planta. -->
+    <string name="log_form_plant_remove">Remover %1$s</string>
+    <string name="plant_picker_title">Escolher plantas</string>
+    <string name="plant_picker_search">Buscar plantas</string>
+    <string name="plant_picker_load_error">Não foi possível carregar as plantas.</string>
+    <string name="plant_picker_empty">Nenhuma planta ativa encontrada.</string>
+    <string name="plant_picker_select_named">Selecionar %1$s</string>
+    <string name="plant_picker_confirm_none">Concluir</string>
+    <plurals name="plant_picker_confirm">
+        <item quantity="one">Concluir (%d planta)</item>
+        <item quantity="many">Concluir (%d plantas)</item>
+        <item quantity="other">Concluir (%d plantas)</item>
+    </plurals>
+    <string name="validation_maintenance_plants_required">Escolha ao menos uma planta.</string>
     <string name="validation_maintenance_type_required">Escolha o tipo de manutenção.</string>
     <string name="validation_maintenance_performed_in_future">A data e a hora não podem estar no futuro.</string>
 

@@ -12,6 +12,9 @@ enum class MaintenanceResult {
     ScheduleUpdated,
     ScheduleDeleted,
     LogCreated,
+
+    /** Uma manutenção registrada para várias plantas de uma vez. */
+    LogsCreated,
     LogUpdated,
     LogDeleted,
 }
@@ -31,6 +34,7 @@ fun ShowMaintenanceResult(
         MaintenanceResult.ScheduleUpdated -> stringResource(R.string.maintenance_schedule_updated)
         MaintenanceResult.ScheduleDeleted -> stringResource(R.string.maintenance_schedule_deleted)
         MaintenanceResult.LogCreated -> stringResource(R.string.maintenance_log_created)
+        MaintenanceResult.LogsCreated -> stringResource(R.string.maintenance_logs_created)
         MaintenanceResult.LogUpdated -> stringResource(R.string.maintenance_log_updated)
         MaintenanceResult.LogDeleted -> stringResource(R.string.maintenance_log_deleted)
         null -> null

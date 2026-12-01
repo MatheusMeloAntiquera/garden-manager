@@ -30,6 +30,10 @@ type Service interface {
 	DeleteSchedule(ctx context.Context, userID, id uuid.UUID) error
 
 	CreateLog(ctx context.Context, userID uuid.UUID, input CreateLogInput) (LogResponse, error)
+	// CreateLogBatch registra a mesma execução para várias plantas, uma por
+	// planta, tudo ou nada: com uma planta inválida (ErrInvalidPlant) ou
+	// arquivada (ErrArchivedPlant), nenhuma execução é gravada.
+	CreateLogBatch(ctx context.Context, userID uuid.UUID, input CreateLogBatchInput) (LogBatchResponse, error)
 	GetLog(ctx context.Context, userID, id uuid.UUID) (LogResponse, error)
 	ListLogs(ctx context.Context, userID uuid.UUID, input ListLogsInput) (ListResponse[LogResponse], error)
 	// ListPlantLogs lista as execuções de uma planta, retornando
@@ -315,6 +319,41 @@ func (s *service) DeleteLog(ctx context.Context, userID, id uuid.UUID) error {
 	return s.logs.Delete(ctx, userID, id)
 }
 
+func (s *service) CreateLogBatch(ctx context.Context, userID uuid.UUID, input CreateLogBatchInput) (LogBatchResponse, error) {
+	input.Name = normalizeText(input.Name)
+	input.Notes = normalizeText(input.Notes)
+
+	if err := s.validator.Struct(input); err != nil {
+		return LogBatchResponse{}, err
+	}
+
+	if input.PerformedAt.After(s.now()) {
+		return LogBatchResponse{}, ErrPerformedAtInFuture
+	}
+
+	// As plantas são conferidas pelo repositório, na mesma transação da gravação.
+	if err := s.checkType(ctx, *input.TypeID); err != nil {
+		return LogBatchResponse{}, err
+	}
+
+	created, err := s.logs.CreateBatch(ctx, domain.MaintenanceLog{
+		UserID:      userID,
+		TypeID:      *input.TypeID,
+		PerformedAt: input.PerformedAt.Time,
+		Name:        input.Name,
+		Notes:       input.Notes,
+	}, input.PlantIDs)
+	if err != nil {
+		return LogBatchResponse{}, err
+	}
+
+	data := make([]LogResponse, 0, len(created))
+	for _, l := range created {
+		data = append(data, NewLogResponse(l))
+	}
+	return LogBatchResponse{Data: data}, nil
+}
+
 // checkReferences confere que a planta pertence ao usuário e que o tipo
 // existe no catálogo. Com requireActive (criação de agendamento ou execução),
 // recusa também a planta arquivada.
@@ -330,13 +369,18 @@ func (s *service) checkReferences(ctx context.Context, userID, plantID, typeID u
 		return ErrArchivedPlant
 	}
 
+	return s.checkType(ctx, typeID)
+}
+
+// checkType confere que o tipo existe no catálogo (ErrInvalidType caso
+// contrário).
+func (s *service) checkType(ctx context.Context, typeID uuid.UUID) error {
 	if _, err := s.types.FindByID(ctx, typeID); err != nil {
 		if errors.Is(err, ErrTypeNotFound) {
 			return ErrInvalidType
 		}
 		return err
 	}
-
 	return nil
 }
 
