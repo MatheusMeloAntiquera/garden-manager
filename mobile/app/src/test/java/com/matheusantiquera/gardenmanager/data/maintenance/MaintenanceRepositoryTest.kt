@@ -155,6 +155,25 @@ class MaintenanceRepositoryTest {
     }
 
     @Test
+    fun `createLogs envia as plantas e os dados comuns e le as execucoes criadas`() = runTest {
+        server.enqueue(ok("""{"data":[$logJson]}""", code = 201))
+
+        val created = repository.createLogs(
+            listOf("p1", "p2"),
+            LogInput("ignorada", "t1", LocalDateTime.of(2026, 10, 7, 8, 40), name = "Adubação orgânica", notes = null, scheduleId = "ignorado"),
+        )
+
+        assertEquals(listOf("l1"), (created as ApiResult.Success).value.map { it.id })
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/maintenance-logs/batch", request.url.encodedPath)
+        assertEquals(
+            """{"plant_ids":["p1","p2"],"type_id":"t1","performed_at":"2026-10-07 08:40:00","name":"Adubação orgânica"}""",
+            request.body!!.utf8(),
+        )
+    }
+
+    @Test
     fun `updateLog nao envia schedule_id`() = runTest {
         server.enqueue(ok(logJson))
 

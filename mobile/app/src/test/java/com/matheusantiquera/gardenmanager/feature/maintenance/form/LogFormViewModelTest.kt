@@ -12,6 +12,7 @@ import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceType
 import com.matheusantiquera.gardenmanager.data.plant.Plant
+import com.matheusantiquera.gardenmanager.data.plant.PlantPage
 import com.matheusantiquera.gardenmanager.data.plant.PlantRepository
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 import io.mockk.coEvery
@@ -221,5 +222,166 @@ class LogFormViewModelTest {
 
         assertEquals(UiText.Dynamic("agendamento informado não encontrado"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    // Registro para várias plantas.
+
+    private val alecrim = Plant("p2", "Alecrim", "Alecrim", null, true, null, null)
+    private val jiboia = Plant("p3", "Jiboia", "Jiboia", null, true, null, null)
+    private val now = LocalDateTime.of(2026, 10, 7, 13, 20)
+
+    /** Registro novo aberto pela aba, sem planta: chave do plantId ausente. */
+    private fun fromTab() = LogFormViewModel(SavedStateHandle(), plantRepository, maintenanceRepository, clock)
+
+    @Test
+    fun `aberto de uma planta, o registro novo comeca com ela escolhida`() {
+        val state = viewModel().uiState.value
+
+        assertTrue(state.choosesPlants)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha")), state.plants)
+    }
+
+    @Test
+    fun `aberto pela aba, comeca sem plantas e sem buscar planta`() {
+        val state = fromTab().uiState.value
+
+        assertTrue(state.choosesPlants)
+        assertTrue(state.plants.isEmpty())
+        assertFalse(state.isLoading)
+        coVerify(exactly = 0) { plantRepository.get(any()) }
+    }
+
+    @Test
+    fun `editar e concluir mantem a planta fixa`() {
+        assertFalse(viewModel(LogFormViewModel.ARG_ID to "l1").uiState.value.choosesPlants)
+        assertFalse(viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1").uiState.value.choosesPlants)
+    }
+
+    @Test
+    fun `salvar sem planta mostra erro sem chamar a API`() {
+        val viewModel = fromTab()
+        viewModel.onTypeChange("t1")
+
+        viewModel.onSave()
+
+        assertEquals(UiText.Resource(R.string.validation_maintenance_plants_required), viewModel.uiState.value.plantsError)
+        coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
+        coVerify(exactly = 0) { maintenanceRepository.createLogs(any(), any()) }
+    }
+
+    @Test
+    fun `a escolha da janela substitui as plantas e limpa o erro`() = runTest {
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim, jiboia), page = 1, total = 3))
+        val viewModel = fromTab()
+        viewModel.onTypeChange("t1")
+        viewModel.onSave()
+
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+        val picker = viewModel.picker.state.value!!
+        assertEquals(listOf("p1", "p2", "p3"), picker.plants.map { it.id })
+        viewModel.picker.onToggle(picker.plants[2])
+        viewModel.picker.onToggle(picker.plants[0])
+        viewModel.picker.confirm()
+
+        assertNull(viewModel.picker.state.value)
+        assertEquals(listOf(PickedPlant("p3", "Jiboia"), PickedPlant("p1", "Monstrinha")), viewModel.uiState.value.plants)
+        assertNull(viewModel.uiState.value.plantsError)
+    }
+
+    @Test
+    fun `fechar a janela descarta a marcacao`() = runTest {
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
+        val viewModel = viewModel()
+
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+        viewModel.picker.onToggle(PickedPlant("p2", "Alecrim"))
+        viewModel.picker.close()
+
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha")), viewModel.uiState.value.plants)
+    }
+
+    @Test
+    fun `buscar na janela espera a pausa e consulta pelo texto`() = runTest {
+        coEvery { plantRepository.list(any(), null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant), page = 1, total = 1))
+        coEvery { plantRepository.list("ali", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(alecrim), page = 1, total = 1))
+        val viewModel = fromTab()
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+
+        viewModel.picker.onQueryChange("a")
+        viewModel.picker.onQueryChange("al")
+        viewModel.picker.onQueryChange("ali")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("p2"), viewModel.picker.state.value!!.plants.map { it.id })
+        coVerify(exactly = 0) { plantRepository.list("a", any(), any(), any()) }
+        coVerify(exactly = 0) { plantRepository.list("al", any(), any(), any()) }
+    }
+
+    @Test
+    fun `remover a planta escolhida tira ela da lista`() {
+        val viewModel = viewModel()
+
+        viewModel.onRemovePlant("p1")
+
+        assertTrue(viewModel.uiState.value.plants.isEmpty())
+    }
+
+    @Test
+    fun `varias plantas vao de uma vez, na ordem escolhida, e avisam que registraram`() = runTest {
+        coEvery { maintenanceRepository.createLogs(any(), any()) } returns ApiResult.Success(listOf(log, log))
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
+        val viewModel = viewModel()
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+        viewModel.picker.onToggle(PickedPlant("p2", "Alecrim"))
+        viewModel.picker.confirm()
+        viewModel.onTypeChange("t1")
+        viewModel.onNameChange(" Adubação orgânica ")
+
+        viewModel.events.test {
+            viewModel.onSave()
+            assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogsCreated), awaitItem())
+        }
+
+        coVerify { maintenanceRepository.createLogs(listOf("p1", "p2"), LogInput("p1", "t1", now, "Adubação orgânica", null)) }
+        coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
+    }
+
+    @Test
+    fun `uma planta segue pelo registro de sempre`() = runTest {
+        coEvery { maintenanceRepository.createLog(any()) } returns ApiResult.Success(log)
+        val viewModel = viewModel()
+        viewModel.onTypeChange("t2")
+
+        viewModel.events.test {
+            viewModel.onSave()
+            assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogCreated), awaitItem())
+        }
+
+        coVerify { maintenanceRepository.createLog(LogInput("p1", "t2", now, null, null)) }
+        coVerify(exactly = 0) { maintenanceRepository.createLogs(any(), any()) }
+    }
+
+    @Test
+    fun `falha no lote mantem o formulario com o erro`() = runTest {
+        coEvery { maintenanceRepository.createLogs(any(), any()) } returns ApiResult.Failure(ApiError.Http(422, "planta arquivada não aceita novas manutenções"))
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
+        val viewModel = viewModel()
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+        viewModel.picker.onToggle(PickedPlant("p2", "Alecrim"))
+        viewModel.picker.confirm()
+        viewModel.onTypeChange("t1")
+
+        viewModel.onSave()
+        testScheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(UiText.Dynamic("planta arquivada não aceita novas manutenções"), state.error)
+        assertFalse(state.isSaving)
+        assertEquals(2, state.plants.size)
     }
 }

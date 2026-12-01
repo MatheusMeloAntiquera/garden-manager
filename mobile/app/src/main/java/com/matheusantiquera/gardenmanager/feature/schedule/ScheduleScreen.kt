@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.matheusantiquera.gardenmanager.R
 import com.matheusantiquera.gardenmanager.core.designsystem.EmptyState
+import com.matheusantiquera.gardenmanager.core.designsystem.GardenFab
 import com.matheusantiquera.gardenmanager.core.designsystem.LoadErrorState
 import com.matheusantiquera.gardenmanager.core.designsystem.LoadingState
 import com.matheusantiquera.gardenmanager.core.designsystem.PillTabs
@@ -73,6 +74,7 @@ fun ScheduleScreen(
     onComplete: (MaintenanceSchedule) -> Unit,
     onEditSchedule: (MaintenanceSchedule) -> Unit,
     onLogClick: (MaintenanceLog) -> Unit,
+    onRegister: () -> Unit,
     viewModel: ScheduleViewModel = hiltViewModel(),
 ) {
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -104,6 +106,7 @@ fun ScheduleScreen(
         onScheduleClick = viewModel::onScheduleClick,
         onLogClick = onLogClick,
         onComplete = onComplete,
+        onRegister = onRegister,
     )
 
     MaintenanceActionsHost(
@@ -151,6 +154,7 @@ internal fun ScheduleContent(
     onScheduleClick: (MaintenanceSchedule) -> Unit,
     onLogClick: (MaintenanceLog) -> Unit,
     onComplete: (MaintenanceSchedule) -> Unit,
+    onRegister: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     val nearEnd by remember {
@@ -167,13 +171,17 @@ internal fun ScheduleContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            GardenFab(text = stringResource(R.string.schedule_register), icon = R.drawable.ic_add, onClick = onRegister)
+        },
     ) { innerPadding ->
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(top = 28.dp, bottom = 24.dp),
+            // Espaço no fim para o último item não ficar sob o botão Registrar.
+            contentPadding = PaddingValues(top = 28.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "header") {

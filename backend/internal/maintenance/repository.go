@@ -62,6 +62,11 @@ type LogRepository interface {
 	// do mesmo usuário, numa única transação. Retorna ErrInvalidSchedule se
 	// o agendamento não existir mais (por exemplo, se já foi executado).
 	CreateFromSchedule(ctx context.Context, log domain.MaintenanceLog, scheduleID uuid.UUID) (domain.MaintenanceLog, error)
+	// CreateBatch grava, numa transação, uma cópia de log para cada planta de
+	// plantIDs (sem repetidos) e as devolve na mesma ordem. Nada é gravado se
+	// alguma planta não for de log.UserID (ErrInvalidPlant) ou estiver
+	// arquivada (ErrArchivedPlant).
+	CreateBatch(ctx context.Context, log domain.MaintenanceLog, plantIDs []uuid.UUID) ([]domain.MaintenanceLog, error)
 	FindByID(ctx context.Context, userID, id uuid.UUID) (domain.MaintenanceLog, error)
 	// List retorna uma página de execuções do usuário, da mais recente para a
 	// mais antiga, e o total que atende aos filtros.

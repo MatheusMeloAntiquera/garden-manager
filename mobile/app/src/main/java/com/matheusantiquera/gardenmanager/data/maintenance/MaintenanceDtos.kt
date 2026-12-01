@@ -63,6 +63,20 @@ data class CreateLogRequest(
 )
 
 @Serializable
+data class CreateLogBatchRequest(
+    @SerialName("plant_ids") val plantIds: List<String>,
+    @SerialName("type_id") val typeId: String,
+    @SerialName("performed_at") val performedAt: String,
+    val name: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class LogBatchResponse(
+    val data: List<LogResponse>,
+)
+
+@Serializable
 data class UpdateLogRequest(
     @SerialName("plant_id") val plantId: String,
     @SerialName("type_id") val typeId: String,

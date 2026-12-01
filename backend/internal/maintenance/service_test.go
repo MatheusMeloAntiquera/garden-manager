@@ -176,6 +176,30 @@ func (f fakeLogs) CreateFromSchedule(_ context.Context, l domain.MaintenanceLog,
 	return f.insert(l), nil
 }
 
+func (f fakeLogs) CreateBatch(_ context.Context, l domain.MaintenanceLog, plantIDs []uuid.UUID) ([]domain.MaintenanceLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	// Confere tudo antes de gravar, como a transação do banco real.
+	for _, id := range plantIDs {
+		if p, ok := f.plants.byID[id]; !ok || p.UserID != l.UserID {
+			return nil, ErrInvalidPlant
+		}
+	}
+	for _, id := range plantIDs {
+		if !f.plants.byID[id].Active {
+			return nil, ErrArchivedPlant
+		}
+	}
+
+	created := make([]domain.MaintenanceLog, 0, len(plantIDs))
+	for _, id := range plantIDs {
+		l.PlantID = id
+		created = append(created, f.insert(l))
+	}
+	return created, nil
+}
+
 // insert grava a execução; exige f.mu travado.
 func (f fakeLogs) insert(l domain.MaintenanceLog) domain.MaintenanceLog {
 	l.ID = uuid.New()
@@ -585,6 +609,117 @@ func TestCreateLogValidation(t *testing.T) {
 	_, err := env.svc.CreateLog(ctx, userID, CreateLogInput{PlantID: &plantID, TypeID: &env.adubacao, PerformedAt: at(time.Minute)})
 	if !errors.Is(err, ErrPerformedAtInFuture) {
 		t.Errorf("data no futuro: esperava ErrPerformedAtInFuture, obteve: %v", err)
+	}
+}
+
+func TestCreateLogBatch(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	userID := uuid.New()
+	samambaia := env.addPlant(userID, "Samambaia")
+	alecrim := env.addPlant(userID, "Alecrim")
+
+	batch, err := env.svc.CreateLogBatch(ctx, userID, CreateLogBatchInput{
+		PlantIDs:    []uuid.UUID{samambaia, alecrim},
+		TypeID:      &env.adubacao,
+		PerformedAt: at(-time.Hour),
+		Name:        ptr("  Adubação orgânica  "),
+		Notes:       ptr("Húmus"),
+	})
+	if err != nil {
+		t.Fatalf("CreateLogBatch retornou erro: %v", err)
+	}
+
+	if len(batch.Data) != 2 {
+		t.Fatalf("esperava 2 execuções, obteve %+v", batch.Data)
+	}
+	for i, want := range []struct {
+		id   uuid.UUID
+		name string
+	}{{samambaia, "Samambaia"}, {alecrim, "Alecrim"}} {
+		got := batch.Data[i]
+		if got.ID == uuid.Nil || got.Plant.ID != want.id || got.Plant.DisplayName != want.name {
+			t.Errorf("execução %d: esperava a planta %s na ordem enviada, obteve %+v", i, want.name, got.Plant)
+		}
+		if got.Type.ID != env.adubacao || !got.PerformedAt.Equal(fixedNow.Add(-time.Hour)) || got.CreatedFromSchedule {
+			t.Errorf("execução %d: esperava adubação avulsa uma hora atrás, obteve %+v", i, got)
+		}
+		if got.Name == nil || *got.Name != "Adubação orgânica" || got.Notes == nil || *got.Notes != "Húmus" {
+			t.Errorf("execução %d: esperava nome sem espaços e observações, obteve name=%v notes=%v", i, got.Name, got.Notes)
+		}
+	}
+
+	list, err := env.svc.ListLogs(ctx, userID, ListLogsInput{})
+	if err != nil || list.Total != 2 {
+		t.Errorf("esperava as 2 execuções gravadas, obteve total=%d err=%v", list.Total, err)
+	}
+}
+
+func TestCreateLogBatchValidation(t *testing.T) {
+	env := newTestEnv(t)
+	userID := uuid.New()
+	plantID := env.addPlant(userID, "Samambaia")
+
+	tooMany := make([]uuid.UUID, 101)
+	for i := range tooMany {
+		tooMany[i] = uuid.New()
+	}
+
+	tests := map[string]CreateLogBatchInput{
+		"sem plantas":        {TypeID: &env.adubacao, PerformedAt: at(0)},
+		"lista vazia":        {PlantIDs: []uuid.UUID{}, TypeID: &env.adubacao, PerformedAt: at(0)},
+		"planta repetida":    {PlantIDs: []uuid.UUID{plantID, plantID}, TypeID: &env.adubacao, PerformedAt: at(0)},
+		"acima do limite":    {PlantIDs: tooMany, TypeID: &env.adubacao, PerformedAt: at(0)},
+		"sem tipo":           {PlantIDs: []uuid.UUID{plantID}, PerformedAt: at(0)},
+		"sem data":           {PlantIDs: []uuid.UUID{plantID}, TypeID: &env.adubacao},
+		"nome muito longo":   {PlantIDs: []uuid.UUID{plantID}, TypeID: &env.adubacao, PerformedAt: at(0), Name: ptr(strings.Repeat("a", 101))},
+		"notas muito longas": {PlantIDs: []uuid.UUID{plantID}, TypeID: &env.adubacao, PerformedAt: at(0), Notes: ptr(strings.Repeat("a", 2001))},
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := env.svc.CreateLogBatch(context.Background(), userID, input)
+			assertValidationError(t, err)
+		})
+	}
+}
+
+func TestCreateLogBatchRejections(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	owner, other := uuid.New(), uuid.New()
+	valid := env.addPlant(owner, "Samambaia")
+	othersPlant := env.addPlant(other, "Alecrim")
+	archived := env.addPlant(owner, "Hortelã")
+	p := env.plants.byID[archived]
+	p.Active = false
+	env.plants.byID[archived] = p
+	missingType := uuid.New()
+
+	tests := []struct {
+		name  string
+		input CreateLogBatchInput
+		want  error
+	}{
+		{"data no futuro", CreateLogBatchInput{PlantIDs: []uuid.UUID{valid}, TypeID: &env.adubacao, PerformedAt: at(time.Minute)}, ErrPerformedAtInFuture},
+		{"tipo inexistente", CreateLogBatchInput{PlantIDs: []uuid.UUID{valid}, TypeID: &missingType, PerformedAt: at(0)}, ErrInvalidType},
+		{"planta de outro usuário", CreateLogBatchInput{PlantIDs: []uuid.UUID{valid, othersPlant}, TypeID: &env.adubacao, PerformedAt: at(0)}, ErrInvalidPlant},
+		{"planta inexistente", CreateLogBatchInput{PlantIDs: []uuid.UUID{valid, uuid.New()}, TypeID: &env.adubacao, PerformedAt: at(0)}, ErrInvalidPlant},
+		{"planta arquivada", CreateLogBatchInput{PlantIDs: []uuid.UUID{valid, archived}, TypeID: &env.adubacao, PerformedAt: at(0)}, ErrArchivedPlant},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := env.svc.CreateLogBatch(ctx, owner, tt.input); !errors.Is(err, tt.want) {
+				t.Errorf("esperava %v, obteve: %v", tt.want, err)
+			}
+
+			// A planta válida também fica sem execução.
+			list, err := env.svc.ListLogs(ctx, owner, ListLogsInput{})
+			if err != nil || list.Total != 0 {
+				t.Errorf("esperava nenhuma execução gravada, obteve total=%d err=%v", list.Total, err)
+			}
+		})
 	}
 }
 

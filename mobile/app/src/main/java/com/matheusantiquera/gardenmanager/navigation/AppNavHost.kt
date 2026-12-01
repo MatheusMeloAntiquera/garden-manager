@@ -13,6 +13,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -130,7 +132,15 @@ private fun MainNavHost() {
                             selected = selected,
                             onClick = { navController.navigateToTopLevel(destination.route) },
                             icon = { Icon(painter = painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
-                            label = { Text(stringResource(destination.label), style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                // Uma linha só: em telas estreitas, "Manutenções" diminui a fonte até caber em vez de quebrar.
+                                Text(
+                                    text = stringResource(destination.label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp),
+                                )
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -184,6 +194,7 @@ private fun MainNavHost() {
                     onComplete = { entry.ifResumed { navController.navigate(LogFormRoute(plantId = it.plantId, scheduleId = it.id)) } },
                     onEditSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(plantId = it.plantId, id = it.id)) } },
                     onLogClick = { entry.ifResumed { navController.navigate(LogDetailRoute(id = it.id)) } },
+                    onRegister = { entry.ifResumed { navController.navigate(LogFormRoute()) } },
                 )
             }
             composable<WateringRoute> { entry ->

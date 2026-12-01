@@ -16,8 +16,9 @@ import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 
 /**
- * Registro de uma manutenção feita: avulso (Registrar), a partir de um agendamento (Concluir) ou edição de
- * uma execução. [onDone] é chamado depois de salvar, com o resultado.
+ * Registro de uma manutenção feita: avulso (Registrar), para uma ou mais plantas escolhidas no campo Plantas;
+ * a partir de um agendamento (Concluir) ou edição de uma execução, com a planta fixa. [onDone] é chamado
+ * depois de salvar, com o resultado.
  */
 @Composable
 fun LogFormScreen(
@@ -26,6 +27,7 @@ fun LogFormScreen(
     viewModel: LogFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val picker by viewModel.picker.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -46,7 +48,17 @@ fun LogFormScreen(
         onSave = viewModel::onSave,
         error = state.error,
     ) {
-        PlantHeader(name = state.plantName)
+        if (state.choosesPlants) {
+            PlantsField(
+                plants = state.plants,
+                onAdd = viewModel::onAddPlants,
+                onRemove = viewModel::onRemovePlant,
+                enabled = !state.isSaving,
+                errorText = state.plantsError?.asString(),
+            )
+        } else {
+            PlantHeader(name = state.plantName)
+        }
 
         if (state.createdFromSchedule) {
             Text(
@@ -96,6 +108,18 @@ fun LogFormScreen(
             enabled = !state.isSaving,
             singleLine = false,
             minLines = 3,
+        )
+    }
+
+    picker?.let { pickerState ->
+        PlantPickerSheet(
+            state = pickerState,
+            onQueryChange = viewModel.picker::onQueryChange,
+            onToggle = viewModel.picker::onToggle,
+            onLoadMore = viewModel.picker::loadMore,
+            onRetry = viewModel.picker::retry,
+            onConfirm = viewModel.picker::confirm,
+            onDismiss = viewModel.picker::close,
         )
     }
 }

@@ -99,6 +99,22 @@ class MaintenanceRepository @Inject constructor(
         api.createLog(request).toLog()
     }
 
+    /**
+     * Registra a mesma execução (tipo, data, nome e observações de [input]) para cada uma das [plantIds], tudo
+     * ou nada: se uma planta não puder receber o registro (por exemplo, arquivada), a API recusa e nada é
+     * gravado. O plantId e o scheduleId de [input] são ignorados.
+     */
+    suspend fun createLogs(plantIds: List<String>, input: LogInput): ApiResult<List<MaintenanceLog>> = apiCall {
+        val request = CreateLogBatchRequest(
+            plantIds = plantIds,
+            typeId = input.typeId,
+            performedAt = formatMaintenanceDateTime(input.performedAt),
+            name = input.name,
+            notes = input.notes,
+        )
+        api.createLogBatch(request).data.map { it.toLog() }
+    }
+
     /** Substitui planta, tipo, data, nome e observações da execução. */
     suspend fun updateLog(id: String, input: LogInput): ApiResult<MaintenanceLog> = apiCall {
         val request = UpdateLogRequest(

@@ -56,10 +56,11 @@ data class LogDetailRoute(val id: String, val readOnly: Boolean = false)
 
 /**
  * Formulário de registro de uma manutenção feita: com [id] edita uma execução; com [scheduleId] conclui
- * aquele agendamento; sem os dois registra uma manutenção avulsa. A planta é fixa.
+ * aquele agendamento; nos dois casos a planta [plantId] é fixa e obrigatória. Sem os dois registra uma
+ * manutenção avulsa para uma ou mais plantas, começando com [plantId] marcada quando houver.
  */
 @Serializable
-data class LogFormRoute(val plantId: String, val id: String? = null, val scheduleId: String? = null)
+data class LogFormRoute(val plantId: String? = null, val id: String? = null, val scheduleId: String? = null)
 
 /** Edição de uma rega: data e hora, e a exclusão. */
 @Serializable
