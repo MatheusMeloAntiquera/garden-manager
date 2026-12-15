@@ -40,7 +40,7 @@ func (h *Handler) signup(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.service.Signup(r.Context(), input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -56,7 +56,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 
 	tokens, err := h.service.Login(r.Context(), input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 
 	tokens, err := h.service.Refresh(r.Context(), input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.Logout(r.Context(), input); err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -103,15 +103,16 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.service.GetUser(r.Context(), userID)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
 	httpx.JSON(w, http.StatusOK, user)
 }
 
-// writeServiceError traduz um erro do service para uma resposta HTTP.
-func writeServiceError(w http.ResponseWriter, err error) {
+// writeServiceError traduz um erro do service para uma resposta HTTP. Erros
+// inesperados viram 500 e ficam registrados no log.
+func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) {
 		httpx.WriteError(w, http.StatusBadRequest, "dados inválidos", httpx.ValidationDetails(validationErrs))
@@ -132,6 +133,6 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUserNotFound):
 		httpx.WriteError(w, http.StatusNotFound, err.Error(), nil)
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "erro interno", nil)
+		httpx.WriteInternalError(w, r, err)
 	}
 }

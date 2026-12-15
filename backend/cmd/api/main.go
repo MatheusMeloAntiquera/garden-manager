@@ -18,6 +18,8 @@ import (
 
 func main() {
 	log := logger.New()
+	// Logger usado pelo httpx.WriteInternalError ao registrar erros 500.
+	slog.SetDefault(log)
 
 	if err := run(log); err != nil {
 		log.Error("encerrando com erro", "error", err)

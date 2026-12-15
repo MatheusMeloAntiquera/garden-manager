@@ -169,6 +169,14 @@ Para restaurar um dump, prefira um branch novo do Neon e confira os dados antes 
 
 Os logs ficam no CloudWatch Logs, no grupo `/aws/lambda/garden-manager-api`, com retenção de 14 dias.
 
+A API registra em JSON os erros que respondem `500`: o cliente recebe só "erro interno" e o detalhe fica no log, com `level` `ERROR`, `msg` `erro interno`, `method`, `route` (o padrão da rota, como `GET /api/v1/environments/{id}`) e `error`. Para encontrá-los, abra o grupo em *CloudWatch → Log groups* (região **us-east-1**), clique em *Search all log streams* e filtre por:
+
+```
+{ $.level = "ERROR" }
+```
+
+Requisições com outros status e o tempo de resposta não são registrados; cada execução tem só as linhas `START`, `END` e `REPORT` da própria AWS.
+
 ## Migração para o plano pago
 
 Antes do fim dos 6 meses do Free plan, ou quando os créditos acabarem:

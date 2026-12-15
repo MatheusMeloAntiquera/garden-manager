@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -22,6 +23,8 @@ import (
 
 func main() {
 	log := logger.New()
+	// Logger usado pelo httpx.WriteInternalError ao registrar erros 500.
+	slog.SetDefault(log)
 
 	cfg, err := config.New()
 	if err != nil {

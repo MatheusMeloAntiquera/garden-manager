@@ -45,7 +45,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Category: query.Get("category"),
 	})
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -61,21 +61,22 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 
 	species, err := h.service.Get(r.Context(), id)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
 	httpx.JSON(w, http.StatusOK, species)
 }
 
-// writeServiceError traduz um erro do service para uma resposta HTTP.
-func writeServiceError(w http.ResponseWriter, err error) {
+// writeServiceError traduz um erro do service para uma resposta HTTP. Erros
+// inesperados viram 500 e ficam registrados no log.
+func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrSpeciesNotFound):
 		httpx.WriteError(w, http.StatusNotFound, err.Error(), nil)
 	case errors.Is(err, ErrInvalidCategory):
 		httpx.WriteError(w, http.StatusBadRequest, err.Error(), nil)
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "erro interno", nil)
+		httpx.WriteInternalError(w, r, err)
 	}
 }

@@ -53,7 +53,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, tokens token.Manager) {
 func (h *Handler) listTypes(w http.ResponseWriter, r *http.Request) {
 	types, err := h.service.ListTypes(r.Context())
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (h *Handler) createSchedule(w http.ResponseWriter, r *http.Request) {
 
 	schedule, err := h.service.CreateSchedule(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -94,7 +94,7 @@ func (h *Handler) listSchedules(w http.ResponseWriter, r *http.Request) {
 
 	schedules, err := h.service.ListSchedules(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -115,7 +115,7 @@ func (h *Handler) listPlantSchedules(w http.ResponseWriter, r *http.Request) {
 
 	schedules, err := h.service.ListPlantSchedules(r.Context(), userID, plantID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -130,7 +130,7 @@ func (h *Handler) getSchedule(w http.ResponseWriter, r *http.Request) {
 
 	schedule, err := h.service.GetSchedule(r.Context(), userID, id)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -150,7 +150,7 @@ func (h *Handler) updateSchedule(w http.ResponseWriter, r *http.Request) {
 
 	schedule, err := h.service.UpdateSchedule(r.Context(), userID, id, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -164,7 +164,7 @@ func (h *Handler) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeleteSchedule(r.Context(), userID, id); err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -184,7 +184,7 @@ func (h *Handler) createLog(w http.ResponseWriter, r *http.Request) {
 
 	log, err := h.service.CreateLog(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -205,7 +205,7 @@ func (h *Handler) listLogs(w http.ResponseWriter, r *http.Request) {
 
 	logs, err := h.service.ListLogs(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -226,7 +226,7 @@ func (h *Handler) listPlantLogs(w http.ResponseWriter, r *http.Request) {
 
 	logs, err := h.service.ListPlantLogs(r.Context(), userID, plantID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -241,7 +241,7 @@ func (h *Handler) getLog(w http.ResponseWriter, r *http.Request) {
 
 	log, err := h.service.GetLog(r.Context(), userID, id)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -261,7 +261,7 @@ func (h *Handler) updateLog(w http.ResponseWriter, r *http.Request) {
 
 	log, err := h.service.UpdateLog(r.Context(), userID, id, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -275,7 +275,7 @@ func (h *Handler) deleteLog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeleteLog(r.Context(), userID, id); err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -436,8 +436,9 @@ func parseDateTimeParam(raw, name string) (*datetime.LocalDateTime, error) {
 	return &d, nil
 }
 
-// writeServiceError traduz um erro do service para uma resposta HTTP.
-func writeServiceError(w http.ResponseWriter, err error) {
+// writeServiceError traduz um erro do service para uma resposta HTTP. Erros
+// inesperados viram 500 e ficam registrados no log.
+func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) {
 		httpx.WriteError(w, http.StatusBadRequest, "dados inválidos", httpx.ValidationDetails(validationErrs))
@@ -451,6 +452,6 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		errors.Is(err, ErrPerformedAtInFuture):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error(), nil)
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "erro interno", nil)
+		httpx.WriteInternalError(w, r, err)
 	}
 }

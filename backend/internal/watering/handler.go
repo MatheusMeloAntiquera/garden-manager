@@ -55,7 +55,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	watering, err := h.service.Create(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -75,7 +75,7 @@ func (h *Handler) createBatch(w http.ResponseWriter, r *http.Request) {
 
 	waterings, err := h.service.CreateBatch(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -96,7 +96,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	waterings, err := h.service.List(r.Context(), userID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -117,7 +117,7 @@ func (h *Handler) listPlant(w http.ResponseWriter, r *http.Request) {
 
 	waterings, err := h.service.ListPlant(r.Context(), userID, plantID, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 
 	watering, err := h.service.Get(r.Context(), userID, id)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -152,7 +152,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	watering, err := h.service.Update(r.Context(), userID, id, input)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -166,7 +166,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.Delete(r.Context(), userID, id); err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -181,7 +181,7 @@ func (h *Handler) listStatus(w http.ResponseWriter, r *http.Request) {
 
 	status, err := h.service.ListStatus(r.Context(), userID)
 	if err != nil {
-		writeServiceError(w, err)
+		writeServiceError(w, r, err)
 		return
 	}
 
@@ -297,8 +297,9 @@ func parseDateTimeParam(raw, name string) (*datetime.LocalDateTime, error) {
 	return &d, nil
 }
 
-// writeServiceError traduz um erro do service para uma resposta HTTP.
-func writeServiceError(w http.ResponseWriter, err error) {
+// writeServiceError traduz um erro do service para uma resposta HTTP. Erros
+// inesperados viram 500 e ficam registrados no log.
+func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) {
 		httpx.WriteError(w, http.StatusBadRequest, "dados inválidos", httpx.ValidationDetails(validationErrs))
@@ -312,6 +313,6 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		errors.Is(err, ErrPerformedAtInFuture):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error(), nil)
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "erro interno", nil)
+		httpx.WriteInternalError(w, r, err)
 	}
 }
