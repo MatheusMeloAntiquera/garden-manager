@@ -3,6 +3,7 @@ package com.matheusantiquera.gardenmanager.feature.maintenance.form
 import com.matheusantiquera.gardenmanager.core.network.ApiResult
 import com.matheusantiquera.gardenmanager.core.network.toUiText
 import com.matheusantiquera.gardenmanager.core.ui.UiText
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.plant.PlantRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -16,15 +17,21 @@ import kotlinx.coroutines.launch
 /** Uma planta escolhida no formulário: o id e o nome de exibição. */
 data class PickedPlant(val id: String, val name: String)
 
+/** As plantas de um agendamento ou execução como escolhidas no formulário. */
+fun List<MaintenancePlant>.toPicked(): List<PickedPlant> = map { PickedPlant(it.id, it.name) }
+
 /**
- * Janela de escolha de plantas, aberta pelo "Adicionar plantas" do registro de manutenção. A marcação é
+ * Janela de escolha de plantas, aberta pelo "Adicionar plantas" dos formulários de manutenção. A marcação é
  * provisória: só vale para o formulário ao concluir.
  */
 data class PlantPickerState(
     val query: String = "",
     /** Plantas ativas que atendem à busca, na ordem da API (nome de exibição). */
     val plants: List<PickedPlant> = emptyList(),
-    /** Marcadas na janela, na ordem em que foram marcadas. */
+    /**
+     * Marcadas na janela, na ordem em que foram marcadas. Pode ter plantas arquivadas que já estavam no item
+     * editado: elas não aparecem na busca, mas continuam marcadas.
+     */
     val selected: List<PickedPlant> = emptyList(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
@@ -34,8 +41,8 @@ data class PlantPickerState(
 )
 
 /**
- * Busca e marcação de plantas ativas para o registro de manutenção em várias plantas. [state] é nulo com a
- * janela fechada; [onConfirm] recebe a marcação ao concluir.
+ * Busca e marcação de plantas ativas para agendamentos e registros de manutenção. [state] é nulo com a janela
+ * fechada; [onConfirm] recebe a marcação ao concluir.
  */
 class PlantPicker(
     private val repository: PlantRepository,

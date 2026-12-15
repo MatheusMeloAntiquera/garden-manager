@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/matheusantiquera/garden-manager/backend/domain"
-	"github.com/matheusantiquera/garden-manager/backend/internal/plant"
 	"github.com/matheusantiquera/garden-manager/backend/pkg/datetime"
 	"github.com/matheusantiquera/garden-manager/backend/pkg/validator"
 )
@@ -23,28 +22,29 @@ type Service interface {
 	CreateSchedule(ctx context.Context, userID uuid.UUID, input ScheduleInput) (ScheduleResponse, error)
 	GetSchedule(ctx context.Context, userID, id uuid.UUID) (ScheduleResponse, error)
 	ListSchedules(ctx context.Context, userID uuid.UUID, input ListSchedulesInput) (ListResponse[ScheduleResponse], error)
-	// ListPlantSchedules lista os agendamentos de uma planta, retornando
+	// ListPlantSchedules lista os agendamentos que têm a planta, retornando
 	// plant.ErrPlantNotFound se ela não existir ou for de outro usuário.
 	ListPlantSchedules(ctx context.Context, userID, plantID uuid.UUID, input ListSchedulesInput) (ListResponse[ScheduleResponse], error)
 	UpdateSchedule(ctx context.Context, userID, id uuid.UUID, input ScheduleInput) (ScheduleResponse, error)
 	DeleteSchedule(ctx context.Context, userID, id uuid.UUID) error
 
+	// CreateLog registra uma execução para uma ou mais plantas. Com uma
+	// planta inválida (ErrInvalidPlant) ou arquivada (ErrArchivedPlant), nada
+	// é gravado.
 	CreateLog(ctx context.Context, userID uuid.UUID, input CreateLogInput) (LogResponse, error)
-	// CreateLogBatch registra a mesma execução para várias plantas, uma por
-	// planta, tudo ou nada: com uma planta inválida (ErrInvalidPlant) ou
-	// arquivada (ErrArchivedPlant), nenhuma execução é gravada.
-	CreateLogBatch(ctx context.Context, userID uuid.UUID, input CreateLogBatchInput) (LogBatchResponse, error)
 	GetLog(ctx context.Context, userID, id uuid.UUID) (LogResponse, error)
 	ListLogs(ctx context.Context, userID uuid.UUID, input ListLogsInput) (ListResponse[LogResponse], error)
-	// ListPlantLogs lista as execuções de uma planta, retornando
+	// ListPlantLogs lista as execuções que têm a planta, retornando
 	// plant.ErrPlantNotFound se ela não existir ou for de outro usuário.
 	ListPlantLogs(ctx context.Context, userID, plantID uuid.UUID, input ListLogsInput) (ListResponse[LogResponse], error)
 	UpdateLog(ctx context.Context, userID, id uuid.UUID, input UpdateLogInput) (LogResponse, error)
 	DeleteLog(ctx context.Context, userID, id uuid.UUID) error
 }
 
-// PlantFinder é a parte do repositório de plantas usada para conferir que a
-// planta informada pertence ao usuário. Satisfeita por plant.Repository.
+// PlantFinder é a parte do repositório de plantas usada nas listagens por
+// planta, para conferir que ela pertence ao usuário. Satisfeita por
+// plant.Repository. Nas escritas, as plantas são conferidas pelos
+// repositórios de manutenção, na mesma transação da gravação.
 type PlantFinder interface {
 	FindByID(ctx context.Context, userID, id uuid.UUID) (domain.Plant, error)
 }
@@ -85,17 +85,17 @@ func (s *service) CreateSchedule(ctx context.Context, userID uuid.UUID, input Sc
 		return ScheduleResponse{}, err
 	}
 
-	if err := s.checkReferences(ctx, userID, *input.PlantID, *input.TypeID, true); err != nil {
+	if err := s.checkType(ctx, *input.TypeID); err != nil {
 		return ScheduleResponse{}, err
 	}
 
 	schedule, err := s.schedules.Create(ctx, domain.MaintenanceSchedule{
-		UserID:  userID,
-		PlantID: *input.PlantID,
-		TypeID:  *input.TypeID,
-		DueAt:   input.DueAt.Time,
-		Name:    input.Name,
-		Notes:   input.Notes,
+		UserID: userID,
+		TypeID: *input.TypeID,
+		DueAt:  input.DueAt.Time,
+		Name:   input.Name,
+		Notes:  input.Notes,
+		Plants: maintenancePlants(input.PlantIDs),
 	})
 	if err != nil {
 		return ScheduleResponse{}, err
@@ -153,18 +153,18 @@ func (s *service) UpdateSchedule(ctx context.Context, userID, id uuid.UUID, inpu
 		return ScheduleResponse{}, err
 	}
 
-	if err := s.checkReferences(ctx, userID, *input.PlantID, *input.TypeID, false); err != nil {
+	if err := s.checkType(ctx, *input.TypeID); err != nil {
 		return ScheduleResponse{}, err
 	}
 
 	schedule, err := s.schedules.Update(ctx, domain.MaintenanceSchedule{
-		ID:      id,
-		UserID:  userID,
-		PlantID: *input.PlantID,
-		TypeID:  *input.TypeID,
-		DueAt:   input.DueAt.Time,
-		Name:    input.Name,
-		Notes:   input.Notes,
+		ID:     id,
+		UserID: userID,
+		TypeID: *input.TypeID,
+		DueAt:  input.DueAt.Time,
+		Name:   input.Name,
+		Notes:  input.Notes,
+		Plants: maintenancePlants(input.PlantIDs),
 	})
 	if err != nil {
 		return ScheduleResponse{}, err
@@ -198,10 +198,11 @@ func (s *service) CreateLog(ctx context.Context, userID uuid.UUID, input CreateL
 			return LogResponse{}, err
 		}
 
-		// Planta, tipo, nome e observações omitidos são herdados do agendamento,
-		// que será excluído; planta e tipo informados precisam bater com ele.
-		if input.PlantID == nil {
-			input.PlantID = &schedule.PlantID
+		// Plantas, tipo, nome e observações omitidos são herdados do
+		// agendamento, que será excluído inteiro mesmo que as plantas ou o
+		// tipo informados sejam outros.
+		if input.PlantIDs == nil {
+			input.PlantIDs = domain.PlantIDs(schedule.Plants)
 		}
 		if input.TypeID == nil {
 			input.TypeID = &schedule.TypeID
@@ -212,18 +213,15 @@ func (s *service) CreateLog(ctx context.Context, userID uuid.UUID, input CreateL
 		if input.Notes == nil {
 			input.Notes = schedule.Notes
 		}
-		if *input.PlantID != schedule.PlantID || *input.TypeID != schedule.TypeID {
-			return LogResponse{}, ErrScheduleMismatch
-		}
 	}
 
-	if err := s.checkReferences(ctx, userID, *input.PlantID, *input.TypeID, true); err != nil {
+	if err := s.checkType(ctx, *input.TypeID); err != nil {
 		return LogResponse{}, err
 	}
 
 	log := domain.MaintenanceLog{
 		UserID:              userID,
-		PlantID:             *input.PlantID,
+		Plants:              maintenancePlants(input.PlantIDs),
 		TypeID:              *input.TypeID,
 		CreatedFromSchedule: input.ScheduleID != nil,
 		PerformedAt:         input.PerformedAt.Time,
@@ -295,14 +293,14 @@ func (s *service) UpdateLog(ctx context.Context, userID, id uuid.UUID, input Upd
 		return LogResponse{}, ErrPerformedAtInFuture
 	}
 
-	if err := s.checkReferences(ctx, userID, *input.PlantID, *input.TypeID, false); err != nil {
+	if err := s.checkType(ctx, *input.TypeID); err != nil {
 		return LogResponse{}, err
 	}
 
 	log, err := s.logs.Update(ctx, domain.MaintenanceLog{
 		ID:          id,
 		UserID:      userID,
-		PlantID:     *input.PlantID,
+		Plants:      maintenancePlants(input.PlantIDs),
 		TypeID:      *input.TypeID,
 		PerformedAt: input.PerformedAt.Time,
 		Name:        input.Name,
@@ -319,59 +317,6 @@ func (s *service) DeleteLog(ctx context.Context, userID, id uuid.UUID) error {
 	return s.logs.Delete(ctx, userID, id)
 }
 
-func (s *service) CreateLogBatch(ctx context.Context, userID uuid.UUID, input CreateLogBatchInput) (LogBatchResponse, error) {
-	input.Name = normalizeText(input.Name)
-	input.Notes = normalizeText(input.Notes)
-
-	if err := s.validator.Struct(input); err != nil {
-		return LogBatchResponse{}, err
-	}
-
-	if input.PerformedAt.After(s.now()) {
-		return LogBatchResponse{}, ErrPerformedAtInFuture
-	}
-
-	// As plantas são conferidas pelo repositório, na mesma transação da gravação.
-	if err := s.checkType(ctx, *input.TypeID); err != nil {
-		return LogBatchResponse{}, err
-	}
-
-	created, err := s.logs.CreateBatch(ctx, domain.MaintenanceLog{
-		UserID:      userID,
-		TypeID:      *input.TypeID,
-		PerformedAt: input.PerformedAt.Time,
-		Name:        input.Name,
-		Notes:       input.Notes,
-	}, input.PlantIDs)
-	if err != nil {
-		return LogBatchResponse{}, err
-	}
-
-	data := make([]LogResponse, 0, len(created))
-	for _, l := range created {
-		data = append(data, NewLogResponse(l))
-	}
-	return LogBatchResponse{Data: data}, nil
-}
-
-// checkReferences confere que a planta pertence ao usuário e que o tipo
-// existe no catálogo. Com requireActive (criação de agendamento ou execução),
-// recusa também a planta arquivada.
-func (s *service) checkReferences(ctx context.Context, userID, plantID, typeID uuid.UUID, requireActive bool) error {
-	p, err := s.plants.FindByID(ctx, userID, plantID)
-	if err != nil {
-		if errors.Is(err, plant.ErrPlantNotFound) {
-			return ErrInvalidPlant
-		}
-		return err
-	}
-	if requireActive && !p.Active {
-		return ErrArchivedPlant
-	}
-
-	return s.checkType(ctx, typeID)
-}
-
 // checkType confere que o tipo existe no catálogo (ErrInvalidType caso
 // contrário).
 func (s *service) checkType(ctx context.Context, typeID uuid.UUID) error {
@@ -382,6 +327,15 @@ func (s *service) checkType(ctx context.Context, typeID uuid.UUID) error {
 		return err
 	}
 	return nil
+}
+
+// maintenancePlants monta as plantas de uma escrita a partir dos IDs.
+func maintenancePlants(ids []uuid.UUID) []domain.MaintenancePlant {
+	plants := make([]domain.MaintenancePlant, 0, len(ids))
+	for _, id := range ids {
+		plants = append(plants, domain.MaintenancePlant{ID: id})
+	}
+	return plants
 }
 
 // timeOf converte um filtro de data opcional em *time.Time.

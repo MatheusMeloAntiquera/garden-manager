@@ -39,9 +39,10 @@ data class LogFormUiState(
     val createdFromSchedule: Boolean = false,
     val isLoading: Boolean = true,
     val loadError: UiText? = null,
-    /** Ao editar e ao concluir, a planta é fixa: o formulário só mostra o nome dela ([plantName]). */
-    val plantName: String = "",
-    /** Registro novo: as plantas escolhidas, que recebem uma execução cada. */
+    /**
+     * As plantas do registro. Registro novo começa com a planta de onde foi aberto; concluir, com as do
+     * agendamento; editar, com as da execução. Em todos os casos dá para tirar e incluir plantas.
+     */
     val plants: List<PickedPlant> = emptyList(),
     val plantsError: UiText? = null,
     val types: List<MaintenanceType> = emptyList(),
@@ -57,10 +58,7 @@ data class LogFormUiState(
     /** Erro geral ao salvar. */
     val error: UiText? = null,
     val isSaving: Boolean = false,
-) {
-    /** Registro novo: escolhe uma ou mais plantas. Editar e concluir mantêm a planta fixa. */
-    val choosesPlants: Boolean get() = !isEditing && !isFromSchedule
-}
+)
 
 @HiltViewModel
 class LogFormViewModel @Inject constructor(
@@ -70,14 +68,11 @@ class LogFormViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
 
-    /** Planta de onde o formulário foi aberto: fixa ao editar e ao concluir; no registro novo, já vem marcada. */
-    private val plantId: String? = savedStateHandle[ARG_PLANT_ID]
     private val logId: String? = savedStateHandle[ARG_ID]
     private val scheduleId: String? = savedStateHandle[ARG_SCHEDULE_ID]
 
-    init {
-        require(plantId != null || (logId == null && scheduleId == null)) { "LogFormRoute de edição ou conclusão sem plantId" }
-    }
+    /** Registro novo aberto de uma planta: ela já vem marcada. Editar e concluir usam as plantas do item. */
+    private val plantId: String? = savedStateHandle.get<String>(ARG_PLANT_ID)?.takeIf { logId == null && scheduleId == null }
 
     private val _uiState = MutableStateFlow(
         now().let {
@@ -89,7 +84,7 @@ class LogFormViewModel @Inject constructor(
     private val _events = Channel<MaintenanceFormEvent>(Channel.BUFFERED)
     val events: Flow<MaintenanceFormEvent> = _events.receiveAsFlow()
 
-    /** "Adicionar plantas": a marcação da janela substitui as plantas escolhidas. */
+    /** "Adicionar plantas": a marcação da janela substitui as plantas escolhidas. A janela só lista plantas ativas. */
     val picker = PlantPicker(plantRepository, viewModelScope) { picked ->
         _uiState.update { it.copy(plants = picked, plantsError = null, error = null) }
     }
@@ -124,16 +119,15 @@ class LogFormViewModel @Inject constructor(
             val loadedSchedule = (scheduleResult as? ApiResult.Success)?.value
             val loadedLog = (logResult as? ApiResult.Success)?.value
             val loadedPlant = (plantResult as? ApiResult.Success)?.value
+            // As plantas iniciais: as do agendamento, as da execução ou a planta de onde foi aberto.
+            val initialPlants = loadedSchedule?.plants?.toPicked()
+                ?: loadedLog?.plants?.toPicked()
+                ?: listOfNotNull(loadedPlant?.let { PickedPlant(it.id, it.displayName) })
             _uiState.update { state ->
                 val loaded = state.copy(
                     isLoading = false,
-                    plantName = loadedPlant?.displayName.orEmpty(),
-                    // Registro novo aberto de uma planta: ela já vem escolhida (uma recarga mantém a escolha).
-                    plants = if (state.choosesPlants && state.plants.isEmpty() && loadedPlant != null) {
-                        listOf(PickedPlant(loadedPlant.id, loadedPlant.displayName))
-                    } else {
-                        state.plants
-                    },
+                    // Uma recarga mantém a escolha já feita.
+                    plants = state.plants.ifEmpty { initialPlants },
                     types = (typesResult as ApiResult.Success).value,
                 )
                 when {
@@ -159,7 +153,7 @@ class LogFormViewModel @Inject constructor(
 
     fun onAddPlants() {
         val current = _uiState.value
-        if (!current.choosesPlants || current.isSaving || current.isLoading) return
+        if (current.isSaving || current.isLoading) return
         picker.open(current.plants)
     }
 
@@ -191,8 +185,7 @@ class LogFormViewModel @Inject constructor(
         }
         val nameError = if (MaintenanceFormValidator.isNameTooLong(current.name)) UiText.Resource(R.string.validation_maintenance_name_too_long) else null
         val notesError = if (MaintenanceFormValidator.isNotesTooLong(current.notes)) UiText.Resource(R.string.validation_notes_too_long) else null
-        // Registro novo: as plantas escolhidas; editar e concluir: a planta fixa da rota.
-        val plantIds = if (current.choosesPlants) current.plants.map { it.id } else listOfNotNull(plantId)
+        val plantIds = current.plants.map { it.id }
         val plantsError = if (plantIds.isEmpty()) UiText.Resource(R.string.validation_maintenance_plants_required) else null
         if (typeId == null || dateTimeError != null || nameError != null || notesError != null || plantsError != null) {
             _uiState.update {
@@ -202,7 +195,7 @@ class LogFormViewModel @Inject constructor(
         }
 
         val input = LogInput(
-            plantId = plantIds.first(),
+            plantIds = plantIds,
             typeId = typeId,
             performedAt = performedAt,
             name = MaintenanceFormValidator.normalize(current.name),
@@ -211,12 +204,12 @@ class LogFormViewModel @Inject constructor(
         )
         _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            // Uma planta segue pelo registro de sempre; várias vão de uma vez, tudo ou nada.
+            // Um registro só para todas as plantas, tudo ou nada.
             val (result, done) = withMinimumDuration {
-                when {
-                    logId != null -> maintenanceRepository.updateLog(logId, input) to MaintenanceResult.LogUpdated
-                    plantIds.size == 1 -> maintenanceRepository.createLog(input) to MaintenanceResult.LogCreated
-                    else -> maintenanceRepository.createLogs(plantIds, input) to MaintenanceResult.LogsCreated
+                if (logId != null) {
+                    maintenanceRepository.updateLog(logId, input) to MaintenanceResult.LogUpdated
+                } else {
+                    maintenanceRepository.createLog(input) to MaintenanceResult.LogCreated
                 }
             }
             when (result) {

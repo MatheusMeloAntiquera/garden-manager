@@ -6,6 +6,7 @@ import com.matheusantiquera.gardenmanager.core.network.ApiResult
 import com.matheusantiquera.gardenmanager.core.ui.MIN_PROGRESS_MILLIS
 import com.matheusantiquera.gardenmanager.core.ui.UiText
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import io.mockk.coEvery
@@ -25,8 +26,8 @@ import org.junit.Test
 class MaintenanceActionsTest {
 
     private val repository = mockk<MaintenanceRepository>()
-    private val schedule = MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
-    private val log = MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
+    private val schedule = MaintenanceSchedule("m1", listOf(MaintenancePlant("p1", "Monstrinha")), "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
+    private val log = MaintenanceLog("l1", listOf(MaintenancePlant("p1", "Monstrinha")), "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
 
     private var deletedCalls = 0
 

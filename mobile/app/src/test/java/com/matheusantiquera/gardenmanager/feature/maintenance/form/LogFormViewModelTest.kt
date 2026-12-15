@@ -8,6 +8,7 @@ import com.matheusantiquera.gardenmanager.core.network.ApiResult
 import com.matheusantiquera.gardenmanager.core.ui.UiText
 import com.matheusantiquera.gardenmanager.data.maintenance.LogInput
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceType
@@ -51,11 +52,13 @@ class LogFormViewModelTest {
     private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
-        "m1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true,
+        "m1", listOf(MaintenancePlant("p1", "Monstrinha"), MaintenancePlant("p3", "Jiboia")), "t1", "Adubação",
+        LocalDateTime.of(2026, 10, 5, 8, 0), overdue = true,
         name = "Adubação orgânica", notes = "Adubo diluído",
     )
     private val log = MaintenanceLog(
-        "l1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 1, 17, 15), fromSchedule = true,
+        "l1", listOf(MaintenancePlant("p1", "Monstrinha"), MaintenancePlant("p2", "Alecrim")), "t2", "Poda",
+        LocalDateTime.of(2026, 10, 1, 17, 15), fromSchedule = true,
         name = "Poda de limpeza", notes = "Podei",
     )
 
@@ -82,17 +85,18 @@ class LogFormViewModelTest {
 
         assertFalse(state.isEditing)
         assertFalse(state.isFromSchedule)
-        assertEquals("Monstrinha", state.plantName)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha")), state.plants)
         assertNull(state.typeId)
         assertEquals(LocalDate.of(2026, 10, 7), state.date)
         assertEquals(LocalTime.of(13, 20), state.time)
     }
 
     @Test
-    fun `concluir herda tipo, nome e observacoes do agendamento e usa a data de agora`() {
+    fun `concluir herda plantas, tipo, nome e observacoes do agendamento e usa a data de agora`() {
         val state = viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1").uiState.value
 
         assertTrue(state.isFromSchedule)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha"), PickedPlant("p3", "Jiboia")), state.plants)
         assertEquals("t1", state.typeId)
         assertEquals("Adubação orgânica", state.name)
         assertEquals("Adubo diluído", state.notes)
@@ -100,10 +104,11 @@ class LogFormViewModelTest {
     }
 
     @Test
-    fun `editar carrega a execucao e se ela nasceu de agendamento`() {
+    fun `editar carrega a execucao com as plantas e se ela nasceu de agendamento`() {
         val state = viewModel(LogFormViewModel.ARG_ID to "l1").uiState.value
 
         assertTrue(state.isEditing)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha"), PickedPlant("p2", "Alecrim")), state.plants)
         assertTrue(state.createdFromSchedule)
         assertEquals("t2", state.typeId)
         assertEquals(LocalDate.of(2026, 10, 1), state.date)
@@ -193,7 +198,7 @@ class LogFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createLog(LogInput("p1", "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Adubação orgânica", "Adubo diluído", scheduleId = "m1"))
+            maintenanceRepository.createLog(LogInput(listOf("p1", "p3"), "t1", LocalDateTime.of(2026, 10, 7, 13, 20), "Adubação orgânica", "Adubo diluído", scheduleId = "m1"))
         }
     }
 
@@ -209,7 +214,7 @@ class LogFormViewModelTest {
             assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogUpdated), awaitItem())
         }
 
-        coVerify { maintenanceRepository.updateLog("l1", LogInput("p1", "t2", LocalDateTime.of(2026, 10, 1, 17, 15), name = null, notes = null, scheduleId = null)) }
+        coVerify { maintenanceRepository.updateLog("l1", LogInput(listOf("p1", "p2"), "t2", LocalDateTime.of(2026, 10, 1, 17, 15), name = null, notes = null, scheduleId = null)) }
     }
 
     @Test
@@ -234,27 +239,47 @@ class LogFormViewModelTest {
     private fun fromTab() = LogFormViewModel(SavedStateHandle(), plantRepository, maintenanceRepository, clock)
 
     @Test
-    fun `aberto de uma planta, o registro novo comeca com ela escolhida`() {
-        val state = viewModel().uiState.value
-
-        assertTrue(state.choosesPlants)
-        assertEquals(listOf(PickedPlant("p1", "Monstrinha")), state.plants)
-    }
-
-    @Test
     fun `aberto pela aba, comeca sem plantas e sem buscar planta`() {
         val state = fromTab().uiState.value
 
-        assertTrue(state.choosesPlants)
         assertTrue(state.plants.isEmpty())
         assertFalse(state.isLoading)
         coVerify(exactly = 0) { plantRepository.get(any()) }
     }
 
     @Test
-    fun `editar e concluir mantem a planta fixa`() {
-        assertFalse(viewModel(LogFormViewModel.ARG_ID to "l1").uiState.value.choosesPlants)
-        assertFalse(viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1").uiState.value.choosesPlants)
+    fun `editar e concluir ignoram a planta da rota e nao buscam planta`() {
+        viewModel(LogFormViewModel.ARG_ID to "l1")
+        viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1")
+
+        coVerify(exactly = 0) { plantRepository.get(any()) }
+    }
+
+    @Test
+    fun `concluir com plantas ajustadas envia a lista nova`() = runTest {
+        coEvery { maintenanceRepository.createLog(any()) } returns ApiResult.Success(log)
+        val viewModel = viewModel(LogFormViewModel.ARG_SCHEDULE_ID to "m1")
+        viewModel.onRemovePlant("p3")
+
+        viewModel.events.test {
+            viewModel.onSave()
+            assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogCreated), awaitItem())
+        }
+
+        coVerify {
+            maintenanceRepository.createLog(LogInput(listOf("p1"), "t1", now, "Adubação orgânica", "Adubo diluído", scheduleId = "m1"))
+        }
+    }
+
+    @Test
+    fun `editar abre a janela com as plantas da execucao marcadas`() = runTest {
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim, jiboia), page = 1, total = 3))
+        val viewModel = viewModel(LogFormViewModel.ARG_ID to "l1")
+
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("p1", "p2"), viewModel.picker.state.value!!.selected.map { it.id })
     }
 
     @Test
@@ -266,7 +291,6 @@ class LogFormViewModelTest {
 
         assertEquals(UiText.Resource(R.string.validation_maintenance_plants_required), viewModel.uiState.value.plantsError)
         coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
-        coVerify(exactly = 0) { maintenanceRepository.createLogs(any(), any()) }
     }
 
     @Test
@@ -330,8 +354,8 @@ class LogFormViewModelTest {
     }
 
     @Test
-    fun `varias plantas vao de uma vez, na ordem escolhida, e avisam que registraram`() = runTest {
-        coEvery { maintenanceRepository.createLogs(any(), any()) } returns ApiResult.Success(listOf(log, log))
+    fun `varias plantas vao num registro so, na ordem escolhida`() = runTest {
+        coEvery { maintenanceRepository.createLog(any()) } returns ApiResult.Success(log)
         coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
         val viewModel = viewModel()
         viewModel.onAddPlants()
@@ -343,31 +367,15 @@ class LogFormViewModelTest {
 
         viewModel.events.test {
             viewModel.onSave()
-            assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogsCreated), awaitItem())
-        }
-
-        coVerify { maintenanceRepository.createLogs(listOf("p1", "p2"), LogInput("p1", "t1", now, "Adubação orgânica", null)) }
-        coVerify(exactly = 0) { maintenanceRepository.createLog(any()) }
-    }
-
-    @Test
-    fun `uma planta segue pelo registro de sempre`() = runTest {
-        coEvery { maintenanceRepository.createLog(any()) } returns ApiResult.Success(log)
-        val viewModel = viewModel()
-        viewModel.onTypeChange("t2")
-
-        viewModel.events.test {
-            viewModel.onSave()
             assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.LogCreated), awaitItem())
         }
 
-        coVerify { maintenanceRepository.createLog(LogInput("p1", "t2", now, null, null)) }
-        coVerify(exactly = 0) { maintenanceRepository.createLogs(any(), any()) }
+        coVerify { maintenanceRepository.createLog(LogInput(listOf("p1", "p2"), "t1", now, "Adubação orgânica", null)) }
     }
 
     @Test
-    fun `falha no lote mantem o formulario com o erro`() = runTest {
-        coEvery { maintenanceRepository.createLogs(any(), any()) } returns ApiResult.Failure(ApiError.Http(422, "planta arquivada não aceita novas manutenções"))
+    fun `falha ao salvar mantem o formulario com o erro e as plantas`() = runTest {
+        coEvery { maintenanceRepository.createLog(any()) } returns ApiResult.Failure(ApiError.Http(422, "planta arquivada não aceita novas manutenções"))
         coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
         val viewModel = viewModel()
         viewModel.onAddPlants()

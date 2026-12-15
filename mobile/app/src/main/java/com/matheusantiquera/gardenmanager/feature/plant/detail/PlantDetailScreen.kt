@@ -43,6 +43,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,6 +57,7 @@ import com.matheusantiquera.gardenmanager.core.designsystem.LoadingState
 import com.matheusantiquera.gardenmanager.core.ui.ShowOneShotMessage
 import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import com.matheusantiquera.gardenmanager.data.maintenance.PlantMaintenance
 import com.matheusantiquera.gardenmanager.data.plant.Plant
@@ -72,6 +74,7 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.dueStatus
 import com.matheusantiquera.gardenmanager.feature.maintenance.formatDueAt
 import com.matheusantiquera.gardenmanager.feature.maintenance.formatPerformedAt
 import com.matheusantiquera.gardenmanager.feature.maintenance.maintenanceTypeVisual
+import com.matheusantiquera.gardenmanager.feature.maintenance.otherPlantsText
 import com.matheusantiquera.gardenmanager.feature.maintenance.title
 import com.matheusantiquera.gardenmanager.feature.plant.PlantFormResult
 import com.matheusantiquera.gardenmanager.feature.plant.ShowPlantFormResult
@@ -265,8 +268,8 @@ private fun Details(
 
         if (plant.active) MaintenanceButtons(onRegister = onRegister, onSchedule = onSchedule)
 
-        SchedulesSection(schedules = state.maintenance.schedules, onScheduleClick = onScheduleClick.takeIf { plant.active })
-        HistorySection(logs = state.maintenance.logs, onLogClick = onLogClick)
+        SchedulesSection(schedules = state.maintenance.schedules, plantId = plant.id, onScheduleClick = onScheduleClick.takeIf { plant.active })
+        HistorySection(logs = state.maintenance.logs, plantId = plant.id, onLogClick = onLogClick)
     }
 }
 
@@ -394,16 +397,19 @@ private fun EmptySectionText(text: String) {
 }
 
 @Composable
-private fun SchedulesSection(schedules: List<MaintenanceSchedule>, onScheduleClick: ((MaintenanceSchedule) -> Unit)?) {
+private fun SchedulesSection(schedules: List<MaintenanceSchedule>, plantId: String, onScheduleClick: ((MaintenanceSchedule) -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(stringResource(R.string.plant_schedules_title))
         if (schedules.isEmpty()) EmptySectionText(stringResource(R.string.plant_schedules_empty))
-        schedules.forEach { schedule -> ScheduleRow(schedule, onClick = onScheduleClick?.let { click -> { click(schedule) } }) }
+        schedules.forEach { schedule ->
+            ScheduleRow(schedule, plantId = plantId, onClick = onScheduleClick?.let { click -> { click(schedule) } })
+        }
     }
 }
 
+/** Agendamento da planta [plantId]; quando ele tem outras plantas, uma linha "com Jiboia +1". */
 @Composable
-private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: (() -> Unit)?) {
+private fun ScheduleRow(schedule: MaintenanceSchedule, plantId: String, onClick: (() -> Unit)?) {
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -427,6 +433,15 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: (() -> Unit)?) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                otherPlantsText(schedule.plants, plantId)?.let { others ->
+                    Text(
+                        text = others,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             DueStatusChip(schedule.dueStatus())
         }
@@ -451,7 +466,7 @@ private fun DueStatusChip(status: DueStatus) {
 }
 
 @Composable
-private fun HistorySection(logs: List<MaintenanceLog>, onLogClick: (MaintenanceLog) -> Unit) {
+private fun HistorySection(logs: List<MaintenanceLog>, plantId: String, onLogClick: (MaintenanceLog) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(stringResource(R.string.plant_history_title))
         if (logs.isEmpty()) {
@@ -467,15 +482,16 @@ private fun HistorySection(logs: List<MaintenanceLog>, onLogClick: (MaintenanceL
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 logs.forEachIndexed { index, log ->
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    LogRow(log, onClick = { onLogClick(log) })
+                    LogRow(log, plantId = plantId, onClick = { onLogClick(log) })
                 }
             }
         }
     }
 }
 
+/** Execução da planta [plantId]: o título, o tipo (quando há nome) e as outras plantas (quando há). */
 @Composable
-private fun LogRow(log: MaintenanceLog, onClick: () -> Unit) {
+private fun LogRow(log: MaintenanceLog, plantId: String, onClick: () -> Unit) {
     val visual = maintenanceTypeVisual(log.typeName)
     Row(
         modifier = Modifier
@@ -492,6 +508,15 @@ private fun LogRow(log: MaintenanceLog, onClick: () -> Unit) {
             if (log.name != null) {
                 Text(text = log.typeName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            otherPlantsText(log.plants, plantId)?.let { others ->
+                Text(
+                    text = others,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Text(text = formatPerformedAt(log.performedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -501,6 +526,7 @@ private fun LogRow(log: MaintenanceLog, onClick: () -> Unit) {
 @Composable
 private fun PlantDetailPreview() {
     val now = LocalDateTime.now()
+    val monstrinha = MaintenancePlant("p1", "Monstrinha")
     GardenTheme(darkTheme = false) {
         PlantDetailContent(
             state = PlantDetailUiState.Loaded(
@@ -511,13 +537,13 @@ private fun PlantDetailPreview() {
                 species = Species("s1", "Monstera deliciosa", "Araceae", SpeciesCategory.Foliage, "Costela-de-adão"),
                 maintenance = PlantMaintenance(
                     schedules = listOf(
-                        MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Poda", now.minusDays(2), overdue = true),
-                        MaintenanceSchedule("m2", "p1", "Monstrinha", "t2", "Adubação", now.plusDays(12).toLocalDate().atStartOfDay(), overdue = false),
+                        MaintenanceSchedule("m1", listOf(monstrinha, MaintenancePlant("p2", "Jiboia")), "t1", "Poda", now.minusDays(2), overdue = true),
+                        MaintenanceSchedule("m2", listOf(monstrinha), "t2", "Adubação", now.plusDays(12).toLocalDate().atStartOfDay(), overdue = false),
                     ),
                     scheduleTotal = 2,
                     logs = listOf(
-                        MaintenanceLog("l1", "p1", "Monstrinha", "t1", "Adubação", now.minusDays(9)),
-                        MaintenanceLog("l2", "p1", "Monstrinha", "t3", "Poda", now.minusDays(21)),
+                        MaintenanceLog("l1", listOf(monstrinha), "t1", "Adubação", now.minusDays(9)),
+                        MaintenanceLog("l2", listOf(monstrinha), "t3", "Poda", now.minusDays(21)),
                     ),
                     logTotal = 2,
                 ),

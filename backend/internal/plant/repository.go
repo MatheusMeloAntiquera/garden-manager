@@ -27,6 +27,8 @@ type Repository interface {
 	// maiúsculas; vazio não filtra.
 	List(ctx context.Context, userID uuid.UUID, environmentID, speciesID *uuid.UUID, active *bool, query string, limit, offset int) ([]domain.Plant, int, error)
 	Update(ctx context.Context, plant domain.Plant) (domain.Plant, error)
+	// Delete exclui a planta e as regas dela. Ela sai dos agendamentos e
+	// execuções de manutenção; os que ficariam sem plantas são excluídos.
 	Delete(ctx context.Context, userID, id uuid.UUID) error
 }
 
@@ -174,14 +176,39 @@ func (r *postgresRepository) Update(ctx context.Context, plant domain.Plant) (do
 }
 
 func (r *postgresRepository) Delete(ctx context.Context, userID, id uuid.UUID) error {
-	const query = `DELETE FROM plants WHERE id = $1 AND user_id = $2`
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("iniciando transação: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // sem efeito depois do Commit
 
-	tag, err := r.pool.Exec(ctx, query, id, userID)
+	// Agendamentos e execuções em que a planta é a única ficariam sem plantas e
+	// saem junto. Nos demais, o CASCADE das tabelas de ligação só tira a
+	// planta.
+	const orphans = `
+		DELETE FROM %[1]s m
+		WHERE m.user_id = $2
+		AND EXISTS (SELECT 1 FROM %[2]s l WHERE l.%[3]s = m.id AND l.plant_id = $1)
+		AND NOT EXISTS (SELECT 1 FROM %[2]s l WHERE l.%[3]s = m.id AND l.plant_id <> $1)`
+	for _, t := range []struct{ items, links, itemColumn string }{
+		{"maintenance_schedules", "maintenance_schedule_plants", "schedule_id"},
+		{"maintenance_logs", "maintenance_log_plants", "log_id"},
+	} {
+		if _, err := tx.Exec(ctx, fmt.Sprintf(orphans, t.items, t.links, t.itemColumn), id, userID); err != nil {
+			return fmt.Errorf("excluindo manutenções só da planta: %w", err)
+		}
+	}
+
+	tag, err := tx.Exec(ctx, `DELETE FROM plants WHERE id = $1 AND user_id = $2`, id, userID)
 	if err != nil {
 		return fmt.Errorf("excluindo planta: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrPlantNotFound
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("confirmando transação: %w", err)
 	}
 
 	return nil

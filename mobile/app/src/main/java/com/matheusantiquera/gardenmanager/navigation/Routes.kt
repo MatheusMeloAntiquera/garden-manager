@@ -46,18 +46,21 @@ data class PlantDetailRoute(val id: String)
 @Serializable
 data class PlantFormRoute(val id: String? = null, val environmentId: String? = null)
 
-/** Formulário de agendamento de uma planta: com [id] edita, sem ele cria um novo. A planta é fixa. */
+/**
+ * Formulário de agendamento para uma ou mais plantas: com [id] edita, sem ele cria um novo, começando com
+ * [plantId] marcada quando houver.
+ */
 @Serializable
-data class ScheduleFormRoute(val plantId: String, val id: String? = null)
+data class ScheduleFormRoute(val plantId: String? = null, val id: String? = null)
 
-/** Detalhe de uma execução. Com [readOnly] (execução de planta arquivada), não oferece editar nem excluir. */
+/** Detalhe de uma execução. Com [readOnly] (aberto por uma planta arquivada), não oferece editar nem excluir. */
 @Serializable
 data class LogDetailRoute(val id: String, val readOnly: Boolean = false)
 
 /**
- * Formulário de registro de uma manutenção feita: com [id] edita uma execução; com [scheduleId] conclui
- * aquele agendamento; nos dois casos a planta [plantId] é fixa e obrigatória. Sem os dois registra uma
- * manutenção avulsa para uma ou mais plantas, começando com [plantId] marcada quando houver.
+ * Formulário de registro de uma manutenção feita, para uma ou mais plantas: com [id] edita uma execução; com
+ * [scheduleId] conclui aquele agendamento, começando com as plantas dele. Sem os dois registra uma manutenção
+ * avulsa, começando com [plantId] marcada quando houver.
  */
 @Serializable
 data class LogFormRoute(val plantId: String? = null, val id: String? = null, val scheduleId: String? = null)

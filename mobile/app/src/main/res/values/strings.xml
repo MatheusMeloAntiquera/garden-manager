@@ -215,7 +215,7 @@
 
     <!-- Exclusão de planta. O <b> vai escapado e é interpretado por AnnotatedString.fromHtml. -->
     <string name="plant_delete_title">Excluir planta?</string>
-    <string name="plant_delete_message">“%1$s” será excluída junto com &lt;b&gt;%2$s&lt;/b&gt;. Essa ação não pode ser desfeita.</string>
+    <string name="plant_delete_message">“%1$s” será excluída e sairá de &lt;b&gt;%2$s&lt;/b&gt;. Os que só têm esta planta são apagados junto. Essa ação não pode ser desfeita.</string>
     <string name="plant_delete_message_nothing">“%1$s” será excluída. Essa ação não pode ser desfeita.</string>
     <!-- Só entram na frase com 1 ou mais, então o zero não precisa de texto próprio. -->
     <plurals name="plant_delete_schedules">
@@ -268,6 +268,10 @@
     <string name="maintenance_due_tomorrow">Amanhã, %1$s</string>
     <string name="maintenance_log_subtitle">Feita em %1$s</string>
     <string name="maintenance_log_subtitle_from_schedule">Feita em %1$s · a partir de agendamento</string>
+    <!-- Plantas de uma manutenção: "Monstrinha e Jiboia", "Monstrinha +2" e, no detalhe de uma planta, "com Jiboia". -->
+    <string name="maintenance_plants_two">%1$s e %2$s</string>
+    <string name="maintenance_plants_more">%1$s +%2$d</string>
+    <string name="maintenance_plants_with">com %1$s</string>
 
     <!-- Ações de manutenção (sheets e exclusão) -->
     <string name="maintenance_action_complete">Concluir</string>
@@ -278,13 +282,14 @@
     <string name="maintenance_deleting">Excluindo…</string>
     <string name="maintenance_schedule_delete_title">Excluir agendamento?</string>
     <string name="maintenance_schedule_delete_message">O agendamento &lt;b&gt;%1$s&lt;/b&gt; será cancelado. Essa ação não pode ser desfeita.</string>
+    <string name="maintenance_schedule_delete_message_plants">O agendamento &lt;b&gt;%1$s&lt;/b&gt; será cancelado para todas as plantas. Essa ação não pode ser desfeita.</string>
     <string name="maintenance_log_delete_title">Excluir registro?</string>
     <string name="maintenance_log_delete_message">O registro &lt;b&gt;%1$s&lt;/b&gt; será removido do histórico. Essa ação não pode ser desfeita.</string>
+    <string name="maintenance_log_delete_message_plants">O registro &lt;b&gt;%1$s&lt;/b&gt; será removido do histórico de todas as plantas. Essa ação não pode ser desfeita.</string>
     <string name="maintenance_schedule_created">Manutenção agendada</string>
     <string name="maintenance_schedule_updated">Agendamento atualizado</string>
     <string name="maintenance_schedule_deleted">Agendamento excluído</string>
     <string name="maintenance_log_created">Manutenção registrada</string>
-    <string name="maintenance_logs_created">Manutenções registradas</string>
     <string name="maintenance_log_updated">Registro atualizado</string>
     <string name="maintenance_log_deleted">Registro excluído</string>
 
@@ -292,6 +297,7 @@
     <string name="log_detail_subtitle">Manutenção registrada</string>
     <string name="log_detail_load_error">Não foi possível carregar o registro.</string>
     <string name="log_detail_plant">Planta</string>
+    <string name="log_detail_plants">Plantas</string>
     <string name="log_detail_performed_at">Feita em</string>
     <string name="log_detail_origin">Origem</string>
     <string name="log_detail_origin_schedule">A partir de agendamento</string>
@@ -323,11 +329,11 @@
     <string name="field_maintenance_name_placeholder">Ex.: Adubação orgânica</string>
     <string name="field_maintenance_notes_placeholder">Ex.: Adubo líquido diluído</string>
     <string name="validation_maintenance_name_too_long">O nome pode ter no máximo 100 caracteres.</string>
-    <!-- Plantas do registro novo de manutenção e a janela de escolha. -->
-    <string name="log_form_plants">Plantas</string>
-    <string name="log_form_plants_add">Adicionar plantas</string>
+    <!-- Plantas dos formulários de agendamento e registro, e a janela de escolha. -->
+    <string name="maintenance_form_plants">Plantas</string>
+    <string name="maintenance_form_plants_add">Adicionar plantas</string>
     <!-- Descrição do chip de uma planta escolhida, lida pelo leitor de tela: tocar remove a planta. -->
-    <string name="log_form_plant_remove">Remover %1$s</string>
+    <string name="maintenance_form_plant_remove">Remover %1$s</string>
     <string name="plant_picker_title">Escolher plantas</string>
     <string name="plant_picker_search">Buscar plantas</string>
     <string name="plant_picker_load_error">Não foi possível carregar as plantas.</string>

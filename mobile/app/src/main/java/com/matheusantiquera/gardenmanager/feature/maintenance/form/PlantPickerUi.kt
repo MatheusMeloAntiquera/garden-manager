@@ -48,7 +48,7 @@ import com.matheusantiquera.gardenmanager.feature.watering.SelectCheck
 private const val PICKER_LOAD_MORE_THRESHOLD = 5
 
 /**
- * Campo "Plantas" do registro novo: as escolhidas como chips removíveis e o botão "Adicionar plantas", que abre
+ * Campo "Plantas" dos formulários de manutenção: as escolhidas como chips removíveis e o botão "Adicionar plantas", que abre
  * a janela de escolha.
  */
 @Composable
@@ -61,7 +61,7 @@ internal fun PlantsField(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(R.string.log_form_plants),
+            text = stringResource(R.string.maintenance_form_plants),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -76,7 +76,7 @@ internal fun PlantsField(
                         trailingIcon = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_close),
-                                contentDescription = stringResource(R.string.log_form_plant_remove, plant.name),
+                                contentDescription = stringResource(R.string.maintenance_form_plant_remove, plant.name),
                                 modifier = Modifier.size(InputChipDefaults.IconSize),
                             )
                         },
@@ -93,7 +93,7 @@ internal fun PlantsField(
         ) {
             Icon(painter = painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
             Text(
-                text = stringResource(R.string.log_form_plants_add),
+                text = stringResource(R.string.maintenance_form_plants_add),
                 modifier = Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
             )

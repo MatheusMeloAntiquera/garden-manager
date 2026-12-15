@@ -16,9 +16,9 @@ import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 
 /**
- * Registro de uma manutenção feita: avulso (Registrar), para uma ou mais plantas escolhidas no campo Plantas;
- * a partir de um agendamento (Concluir) ou edição de uma execução, com a planta fixa. [onDone] é chamado
- * depois de salvar, com o resultado.
+ * Registro de uma manutenção feita, para uma ou mais plantas escolhidas no campo Plantas: avulso (Registrar),
+ * a partir de um agendamento (Concluir, que traz as plantas dele) ou edição de uma execução. [onDone] é
+ * chamado depois de salvar, com o resultado.
  */
 @Composable
 fun LogFormScreen(
@@ -48,17 +48,13 @@ fun LogFormScreen(
         onSave = viewModel::onSave,
         error = state.error,
     ) {
-        if (state.choosesPlants) {
-            PlantsField(
-                plants = state.plants,
-                onAdd = viewModel::onAddPlants,
-                onRemove = viewModel::onRemovePlant,
-                enabled = !state.isSaving,
-                errorText = state.plantsError?.asString(),
-            )
-        } else {
-            PlantHeader(name = state.plantName)
-        }
+        PlantsField(
+            plants = state.plants,
+            onAdd = viewModel::onAddPlants,
+            onRemove = viewModel::onRemovePlant,
+            enabled = !state.isSaving,
+            errorText = state.plantsError?.asString(),
+        )
 
         if (state.createdFromSchedule) {
             Text(

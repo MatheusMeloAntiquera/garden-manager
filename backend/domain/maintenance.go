@@ -26,21 +26,29 @@ const (
 	MaintenanceStatusOverdue MaintenanceStatus = "overdue" // prazo vencido
 )
 
-// MaintenanceSchedule é uma manutenção planejada para uma planta. Ao ser
-// executada, vira um MaintenanceLog e o agendamento é excluído.
-type MaintenanceSchedule struct {
-	ID      uuid.UUID
-	UserID  uuid.UUID
-	PlantID uuid.UUID
-	TypeID  uuid.UUID
-	DueAt   time.Time // prazo para execução
-	Name    *string   // nome opcional dado pelo usuário
-	Notes   *string
+// MaintenancePlant é uma planta ligada a um agendamento ou a uma execução.
+type MaintenancePlant struct {
+	ID uuid.UUID
+	// DisplayName só é preenchido nas leituras do repositório.
+	DisplayName string
+}
 
-	// TypeName e PlantName só são preenchidos nas leituras do repositório
-	// (que fazem join).
-	TypeName  string
-	PlantName string
+// MaintenanceSchedule é uma manutenção planejada para uma ou mais plantas. Ao
+// ser executada, vira um MaintenanceLog e o agendamento é excluído.
+type MaintenanceSchedule struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	TypeID uuid.UUID
+	DueAt  time.Time // prazo para execução
+	Name   *string   // nome opcional dado pelo usuário
+	Notes  *string
+
+	// Plants são as plantas do agendamento (ao menos uma), hidratadas pela
+	// tabela de ligação. Nas escritas, basta o ID de cada uma.
+	Plants []MaintenancePlant
+
+	// TypeName só é preenchido nas leituras do repositório (que fazem join).
+	TypeName string
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -54,13 +62,12 @@ func (s MaintenanceSchedule) Status(now time.Time) MaintenanceStatus {
 	return MaintenanceStatusPending
 }
 
-// MaintenanceLog é uma manutenção executada em uma planta, a partir de um
-// agendamento ou sem planejamento.
+// MaintenanceLog é uma manutenção executada em uma ou mais plantas, a partir
+// de um agendamento ou sem planejamento.
 type MaintenanceLog struct {
-	ID      uuid.UUID
-	UserID  uuid.UUID
-	PlantID uuid.UUID
-	TypeID  uuid.UUID
+	ID     uuid.UUID
+	UserID uuid.UUID
+	TypeID uuid.UUID
 
 	// CreatedFromSchedule indica que a execução nasceu de um agendamento
 	// (que foi excluído ao registrá-la).
@@ -70,10 +77,22 @@ type MaintenanceLog struct {
 	Name        *string // nome opcional dado pelo usuário
 	Notes       *string
 
-	// TypeName e PlantName só são preenchidos nas leituras do repositório.
-	TypeName  string
-	PlantName string
+	// Plants são as plantas da execução (ao menos uma), como em
+	// MaintenanceSchedule.Plants.
+	Plants []MaintenancePlant
+
+	// TypeName só é preenchido nas leituras do repositório.
+	TypeName string
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// PlantIDs devolve os IDs de plants, na mesma ordem.
+func PlantIDs(plants []MaintenancePlant) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(plants))
+	for _, p := range plants {
+		ids = append(ids, p.ID)
+	}
+	return ids
 }
