@@ -5,6 +5,7 @@ import com.matheusantiquera.gardenmanager.core.network.toUiText
 import com.matheusantiquera.gardenmanager.core.ui.UiText
 import com.matheusantiquera.gardenmanager.core.ui.withMinimumDuration
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import kotlinx.coroutines.CoroutineScope
@@ -18,16 +19,16 @@ import kotlinx.coroutines.launch
 sealed interface MaintenanceTarget {
     /** O nome da manutenção ou, sem nome, o tipo. */
     val title: String
-    val plantName: String
+    val plants: List<MaintenancePlant>
 
     data class OfSchedule(val schedule: MaintenanceSchedule) : MaintenanceTarget {
         override val title: String get() = schedule.title
-        override val plantName: String get() = schedule.plantName
+        override val plants: List<MaintenancePlant> get() = schedule.plants
     }
 
     data class OfLog(val log: MaintenanceLog) : MaintenanceTarget {
         override val title: String get() = log.title
-        override val plantName: String get() = log.plantName
+        override val plants: List<MaintenancePlant> get() = log.plants
     }
 }
 

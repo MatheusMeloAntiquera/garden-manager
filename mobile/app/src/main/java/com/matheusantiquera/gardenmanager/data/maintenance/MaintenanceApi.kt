@@ -18,7 +18,7 @@ interface MaintenanceApi {
 
     /**
      * Agendamentos do usuário, do prazo mais antigo ao mais novo. [status] é pending ou overdue; [plantActive]
-     * restringe a plantas ativas (true) ou arquivadas (false), e nulo traz as duas.
+     * traz os que têm ao menos uma planta ativa (true) ou arquivada (false), e nulo traz todos.
      */
     @GET("maintenance-schedules")
     suspend fun schedules(
@@ -28,7 +28,7 @@ interface MaintenanceApi {
         @Query("page_size") pageSize: Int,
     ): PageResponse<ScheduleResponse>
 
-    /** Agendamentos da planta, do prazo mais antigo ao mais novo. */
+    /** Agendamentos que têm a planta (sozinha ou com outras), do prazo mais antigo ao mais novo. */
     @GET("plants/{id}/maintenance-schedules")
     suspend fun plantSchedules(
         @Path("id") plantId: String,
@@ -56,7 +56,7 @@ interface MaintenanceApi {
         @Query("page_size") pageSize: Int,
     ): PageResponse<LogResponse>
 
-    /** Execuções registradas da planta, da mais recente à mais antiga. */
+    /** Execuções que têm a planta (sozinha ou com outras), da mais recente à mais antiga. */
     @GET("plants/{id}/maintenance-logs")
     suspend fun plantLogs(
         @Path("id") plantId: String,
@@ -69,10 +69,6 @@ interface MaintenanceApi {
 
     @POST("maintenance-logs")
     suspend fun createLog(@Body body: CreateLogRequest): LogResponse
-
-    /** A mesma execução para várias plantas, tudo ou nada: as execuções criadas voltam na ordem de plant_ids. */
-    @POST("maintenance-logs/batch")
-    suspend fun createLogBatch(@Body body: CreateLogBatchRequest): LogBatchResponse
 
     @PUT("maintenance-logs/{id}")
     suspend fun updateLog(@Path("id") id: String, @Body body: UpdateLogRequest): LogResponse

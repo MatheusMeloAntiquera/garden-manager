@@ -46,20 +46,20 @@ class MaintenanceRepository @Inject constructor(
     }
 
     /**
-     * Uma página dos agendamentos das plantas ativas do usuário, do prazo mais próximo ao mais distante. As
-     * plantas arquivadas ficam de fora: a Agenda não mostra o que é delas.
+     * Uma página dos agendamentos com ao menos uma planta ativa, do prazo mais próximo ao mais distante. Os que
+     * só têm plantas arquivadas ficam de fora: a aba Manutenções não mostra o que é delas.
      */
     suspend fun schedules(page: Int): ApiResult<MaintenancePage<MaintenanceSchedule>> = apiCall {
         val response = api.schedules(status = null, plantActive = true, page = page, pageSize = MAINTENANCE_PAGE_SIZE)
         MaintenancePage(response.data.map { it.toSchedule() }, response.page, response.total)
     }
 
-    /** Quantos agendamentos de plantas ativas estão atrasados, no total (não só os já carregados). */
+    /** Quantos agendamentos com alguma planta ativa estão atrasados, no total (não só os já carregados). */
     suspend fun overdueCount(): ApiResult<Int> = apiCall {
         api.schedules(status = "overdue", plantActive = true, page = 1, pageSize = 1).total
     }
 
-    /** Uma página das execuções das plantas ativas do usuário, da mais recente à mais antiga. */
+    /** Uma página das execuções com ao menos uma planta ativa, da mais recente à mais antiga. */
     suspend fun logs(page: Int): ApiResult<MaintenancePage<MaintenanceLog>> = apiCall {
         val response = api.logs(plantActive = true, page = page, pageSize = MAINTENANCE_PAGE_SIZE)
         MaintenancePage(response.data.map { it.toLog() }, response.page, response.total)
@@ -71,7 +71,7 @@ class MaintenanceRepository @Inject constructor(
         api.createSchedule(input.toRequest()).toSchedule()
     }
 
-    /** Substitui planta, tipo, prazo e observações do agendamento. */
+    /** Substitui plantas, tipo, prazo, nome e observações do agendamento. */
     suspend fun updateSchedule(id: String, input: ScheduleInput): ApiResult<MaintenanceSchedule> = apiCall {
         api.updateSchedule(id, input.toRequest()).toSchedule()
     }
@@ -84,12 +84,14 @@ class MaintenanceRepository @Inject constructor(
     suspend fun getLog(id: String): ApiResult<MaintenanceLog> = apiCall { api.log(id).toLog() }
 
     /**
-     * Registra uma execução. Com scheduleId, a API a vincula ao agendamento e o exclui. Nome e
-     * observações em branco não são enviados: nesse caso a API herda os do agendamento.
+     * Registra uma execução para as plantas de [input], tudo ou nada: se uma planta não puder receber o
+     * registro (por exemplo, arquivada), a API recusa e nada é gravado. Com scheduleId, a API a vincula ao
+     * agendamento e o exclui. Nome e observações em branco não são enviados: nesse caso a API herda os do
+     * agendamento.
      */
     suspend fun createLog(input: LogInput): ApiResult<MaintenanceLog> = apiCall {
         val request = CreateLogRequest(
-            plantId = input.plantId,
+            plantIds = input.plantIds,
             typeId = input.typeId,
             scheduleId = input.scheduleId,
             performedAt = formatMaintenanceDateTime(input.performedAt),
@@ -99,26 +101,10 @@ class MaintenanceRepository @Inject constructor(
         api.createLog(request).toLog()
     }
 
-    /**
-     * Registra a mesma execução (tipo, data, nome e observações de [input]) para cada uma das [plantIds], tudo
-     * ou nada: se uma planta não puder receber o registro (por exemplo, arquivada), a API recusa e nada é
-     * gravado. O plantId e o scheduleId de [input] são ignorados.
-     */
-    suspend fun createLogs(plantIds: List<String>, input: LogInput): ApiResult<List<MaintenanceLog>> = apiCall {
-        val request = CreateLogBatchRequest(
-            plantIds = plantIds,
-            typeId = input.typeId,
-            performedAt = formatMaintenanceDateTime(input.performedAt),
-            name = input.name,
-            notes = input.notes,
-        )
-        api.createLogBatch(request).data.map { it.toLog() }
-    }
-
-    /** Substitui planta, tipo, data, nome e observações da execução. */
+    /** Substitui plantas, tipo, data, nome e observações da execução. */
     suspend fun updateLog(id: String, input: LogInput): ApiResult<MaintenanceLog> = apiCall {
         val request = UpdateLogRequest(
-            plantId = input.plantId,
+            plantIds = input.plantIds,
             typeId = input.typeId,
             performedAt = formatMaintenanceDateTime(input.performedAt),
             name = input.name,
@@ -133,7 +119,7 @@ class MaintenanceRepository @Inject constructor(
     }
 
     private fun ScheduleInput.toRequest() = ScheduleRequest(
-        plantId = plantId,
+        plantIds = plantIds,
         typeId = typeId,
         dueAt = formatMaintenanceDateTime(dueAt),
         name = name,

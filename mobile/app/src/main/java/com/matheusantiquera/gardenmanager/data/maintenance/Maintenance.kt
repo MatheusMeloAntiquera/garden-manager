@@ -9,11 +9,17 @@ data class MaintenanceType(
     val name: String,
 )
 
-/** Manutenção agendada para uma planta. */
+/** Planta de um agendamento ou de uma execução: o id e o nome de exibição. */
+data class MaintenancePlant(
+    val id: String,
+    val name: String,
+)
+
+/** Manutenção agendada para uma ou mais plantas. */
 data class MaintenanceSchedule(
     val id: String,
-    val plantId: String,
-    val plantName: String,
+    /** Ao menos uma, ordenadas pelo nome. */
+    val plants: List<MaintenancePlant>,
     val typeId: String,
     val typeName: String,
     val dueAt: LocalDateTime,
@@ -24,11 +30,11 @@ data class MaintenanceSchedule(
     val notes: String? = null,
 )
 
-/** Manutenção já executada, no histórico. */
+/** Manutenção já executada em uma ou mais plantas, no histórico. */
 data class MaintenanceLog(
     val id: String,
-    val plantId: String,
-    val plantName: String,
+    /** Ao menos uma, ordenadas pelo nome. */
+    val plants: List<MaintenancePlant>,
     val typeId: String,
     val typeName: String,
     val performedAt: LocalDateTime,
@@ -61,7 +67,7 @@ const val MAINTENANCE_PAGE_SIZE = 20
 
 /** Dados de um agendamento para criar ou editar. Espera nome e observações já normalizados. */
 data class ScheduleInput(
-    val plantId: String,
+    val plantIds: List<String>,
     val typeId: String,
     val dueAt: LocalDateTime,
     val name: String?,
@@ -73,7 +79,7 @@ data class ScheduleInput(
  * executado e excluído pela API.
  */
 data class LogInput(
-    val plantId: String,
+    val plantIds: List<String>,
     val typeId: String,
     val performedAt: LocalDateTime,
     val name: String?,
@@ -92,10 +98,11 @@ fun formatMaintenanceDateTime(value: LocalDateTime): String = value.format(ApiDa
 
 fun MaintenanceTypeResponse.toType(): MaintenanceType = MaintenanceType(id = id, name = name)
 
+private fun List<PlantRefResponse>.toPlants(): List<MaintenancePlant> = map { MaintenancePlant(id = it.id, name = it.displayName) }
+
 fun ScheduleResponse.toSchedule(): MaintenanceSchedule = MaintenanceSchedule(
     id = id,
-    plantId = plant.id,
-    plantName = plant.displayName,
+    plants = plants.toPlants(),
     typeId = type.id,
     typeName = type.name,
     dueAt = parseMaintenanceDateTime(dueAt),
@@ -106,8 +113,7 @@ fun ScheduleResponse.toSchedule(): MaintenanceSchedule = MaintenanceSchedule(
 
 fun LogResponse.toLog(): MaintenanceLog = MaintenanceLog(
     id = id,
-    plantId = plant.id,
-    plantName = plant.displayName,
+    plants = plants.toPlants(),
     typeId = type.id,
     typeName = type.name,
     performedAt = parseMaintenanceDateTime(performedAt),

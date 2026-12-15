@@ -109,11 +109,11 @@ class PlantRepositoryTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
                 request.url.encodedPath.endsWith("/maintenance-schedules") -> ok(
-                    """{"data":[{"id":"m1","plant":{"id":"p1","display_name":"Monstrinha"},"type":{"id":"t1","name":"Adubação"},""" +
+                    """{"data":[{"id":"m1","plants":[{"id":"p1","display_name":"Monstrinha"}],"type":{"id":"t1","name":"Adubação"},""" +
                         """"due_at":"2026-09-29 09:00:00","notes":null,"status":"overdue"}],"page":1,"page_size":100,"total":1}""",
                 )
                 else -> ok(
-                    """{"data":[{"id":"l1","plant":{"id":"p1","display_name":"Monstrinha"},"type":{"id":"t2","name":"Poda"},""" +
+                    """{"data":[{"id":"l1","plants":[{"id":"p1","display_name":"Monstrinha"}],"type":{"id":"t2","name":"Poda"},""" +
                         """"created_from_schedule":false,"performed_at":"2026-09-10 08:40:00","notes":null}],"page":1,"page_size":100,"total":7}""",
                 )
             }

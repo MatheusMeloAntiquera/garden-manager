@@ -13,7 +13,10 @@ import com.matheusantiquera.gardenmanager.core.designsystem.GardenTextField
 import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 
-/** Criação e edição de agendamento de uma planta. [onDone] é chamado depois de salvar, com o resultado. */
+/**
+ * Criação e edição de agendamento para uma ou mais plantas, escolhidas no campo Plantas. [onDone] é chamado
+ * depois de salvar, com o resultado.
+ */
 @Composable
 fun ScheduleFormScreen(
     onClose: () -> Unit,
@@ -21,6 +24,7 @@ fun ScheduleFormScreen(
     viewModel: ScheduleFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val picker by viewModel.picker.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -41,7 +45,13 @@ fun ScheduleFormScreen(
         onSave = viewModel::onSave,
         error = state.error,
     ) {
-        PlantHeader(name = state.plantName)
+        PlantsField(
+            plants = state.plants,
+            onAdd = viewModel::onAddPlants,
+            onRemove = viewModel::onRemovePlant,
+            enabled = !state.isSaving,
+            errorText = state.plantsError?.asString(),
+        )
 
         TypeField(
             types = state.types,
@@ -82,6 +92,18 @@ fun ScheduleFormScreen(
             enabled = !state.isSaving,
             singleLine = false,
             minLines = 3,
+        )
+    }
+
+    picker?.let { pickerState ->
+        PlantPickerSheet(
+            state = pickerState,
+            onQueryChange = viewModel.picker::onQueryChange,
+            onToggle = viewModel.picker::onToggle,
+            onLoadMore = viewModel.picker::loadMore,
+            onRetry = viewModel.picker::retry,
+            onConfirm = viewModel.picker::confirm,
+            onDismiss = viewModel.picker::close,
         )
     }
 }

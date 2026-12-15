@@ -1,5 +1,6 @@
 package com.matheusantiquera.gardenmanager.feature.maintenance
 
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import com.matheusantiquera.gardenmanager.data.maintenance.formatMaintenanceDateTime
 import com.matheusantiquera.gardenmanager.data.maintenance.parseMaintenanceDateTime
@@ -14,7 +15,7 @@ class MaintenanceFormatTest {
     private val today = LocalDate.of(2026, 10, 1)
 
     private fun schedule(dueAt: LocalDateTime, overdue: Boolean = false) =
-        MaintenanceSchedule("m1", "p1", "Monstrinha", "t1", "Adubação", dueAt, overdue)
+        MaintenanceSchedule("m1", listOf(MaintenancePlant("p1", "Monstrinha")), "t1", "Adubação", dueAt, overdue)
 
     @Test
     fun `vencido pela API e Atrasada, mesmo que seja hoje`() {

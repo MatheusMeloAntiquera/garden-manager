@@ -14,31 +14,21 @@ import (
 // PUT /maintenance-schedules/{id}. Como o PUT substitui o registro, os dois
 // usam os mesmos campos.
 type ScheduleInput struct {
-	PlantID *uuid.UUID              `json:"plant_id" validate:"required"`
-	TypeID  *uuid.UUID              `json:"type_id" validate:"required"`
-	DueAt   *datetime.LocalDateTime `json:"due_at" validate:"required"`
-	Name    *string                 `json:"name" validate:"omitempty,max=100"`
-	Notes   *string                 `json:"notes" validate:"omitempty,max=2000"`
+	PlantIDs []uuid.UUID             `json:"plant_ids" validate:"required,min=1,max=100,unique"`
+	TypeID   *uuid.UUID              `json:"type_id" validate:"required"`
+	DueAt    *datetime.LocalDateTime `json:"due_at" validate:"required"`
+	Name     *string                 `json:"name" validate:"omitempty,max=100"`
+	Notes    *string                 `json:"notes" validate:"omitempty,max=2000"`
 }
 
-// CreateLogInput é o corpo esperado por POST /maintenance-logs. Quando
-// schedule_id é informado, a execução registra aquele agendamento, que é
-// excluído; plant_id, type_id, name e notes omitidos são herdados dele.
+// CreateLogInput é o corpo esperado por POST /maintenance-logs: uma execução
+// para uma ou mais plantas, sem repetir planta. Quando schedule_id é
+// informado, a execução registra aquele agendamento, que é excluído;
+// plant_ids, type_id, name e notes omitidos são herdados dele.
 type CreateLogInput struct {
-	PlantID     *uuid.UUID              `json:"plant_id" validate:"required_without=ScheduleID"`
+	PlantIDs    []uuid.UUID             `json:"plant_ids" validate:"required_without=ScheduleID,omitempty,min=1,max=100,unique"`
 	TypeID      *uuid.UUID              `json:"type_id" validate:"required_without=ScheduleID"`
 	ScheduleID  *uuid.UUID              `json:"schedule_id"`
-	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
-	Name        *string                 `json:"name" validate:"omitempty,max=100"`
-	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
-}
-
-// CreateLogBatchInput é o corpo esperado por POST /maintenance-logs/batch: a
-// mesma execução (tipo, data, nome e observações) para cada planta, sem
-// repetir planta. Não conclui agendamentos.
-type CreateLogBatchInput struct {
-	PlantIDs    []uuid.UUID             `json:"plant_ids" validate:"required,min=1,max=100,unique"`
-	TypeID      *uuid.UUID              `json:"type_id" validate:"required"`
 	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
 	Name        *string                 `json:"name" validate:"omitempty,max=100"`
 	Notes       *string                 `json:"notes" validate:"omitempty,max=2000"`
@@ -47,7 +37,7 @@ type CreateLogBatchInput struct {
 // UpdateLogInput é o corpo esperado por PUT /maintenance-logs/{id}.
 // created_from_schedule é definido só na criação e não pode ser alterado.
 type UpdateLogInput struct {
-	PlantID     *uuid.UUID              `json:"plant_id" validate:"required"`
+	PlantIDs    []uuid.UUID             `json:"plant_ids" validate:"required,min=1,max=100,unique"`
 	TypeID      *uuid.UUID              `json:"type_id" validate:"required"`
 	PerformedAt *datetime.LocalDateTime `json:"performed_at" validate:"required"`
 	Name        *string                 `json:"name" validate:"omitempty,max=100"`
@@ -57,23 +47,27 @@ type UpdateLogInput struct {
 // ListSchedulesInput reúne os parâmetros de GET /maintenance-schedules.
 type ListSchedulesInput struct {
 	pagination.Params
+	// PlantID traz os agendamentos que têm essa planta.
 	PlantID *uuid.UUID
 	TypeID  *uuid.UUID
 	Status  *domain.MaintenanceStatus
 	DueFrom *datetime.LocalDateTime
 	DueTo   *datetime.LocalDateTime
-	// PlantActive restringe a plantas ativas (true) ou arquivadas (false).
+	// PlantActive traz os agendamentos com ao menos uma planta ativa (true)
+	// ou ao menos uma arquivada (false).
 	PlantActive *bool
 }
 
 // ListLogsInput reúne os parâmetros de GET /maintenance-logs.
 type ListLogsInput struct {
 	pagination.Params
+	// PlantID traz as execuções que têm essa planta.
 	PlantID       *uuid.UUID
 	TypeID        *uuid.UUID
 	PerformedFrom *datetime.LocalDateTime
 	PerformedTo   *datetime.LocalDateTime
-	// PlantActive restringe a plantas ativas (true) ou arquivadas (false).
+	// PlantActive traz as execuções com ao menos uma planta ativa (true) ou
+	// ao menos uma arquivada (false).
 	PlantActive *bool
 }
 
@@ -94,10 +88,20 @@ type PlantRef struct {
 	DisplayName string    `json:"display_name"`
 }
 
+// NewPlantRefs converte as plantas de um agendamento ou execução, mantendo a
+// ordem (pelo nome de exibição).
+func NewPlantRefs(plants []domain.MaintenancePlant) []PlantRef {
+	refs := make([]PlantRef, 0, len(plants))
+	for _, p := range plants {
+		refs = append(refs, PlantRef{ID: p.ID, DisplayName: p.DisplayName})
+	}
+	return refs
+}
+
 // ScheduleResponse é a representação pública de um agendamento.
 type ScheduleResponse struct {
 	ID        uuid.UUID                `json:"id"`
-	Plant     PlantRef                 `json:"plant"`
+	Plants    []PlantRef               `json:"plants"`
 	Type      TypeResponse             `json:"type"`
 	DueAt     datetime.LocalDateTime   `json:"due_at"`
 	Name      *string                  `json:"name"`
@@ -112,7 +116,7 @@ type ScheduleResponse struct {
 func NewScheduleResponse(s domain.MaintenanceSchedule, now time.Time) ScheduleResponse {
 	return ScheduleResponse{
 		ID:        s.ID,
-		Plant:     PlantRef{ID: s.PlantID, DisplayName: s.PlantName},
+		Plants:    NewPlantRefs(s.Plants),
 		Type:      TypeResponse{ID: s.TypeID, Name: s.TypeName},
 		DueAt:     datetime.New(s.DueAt),
 		Name:      s.Name,
@@ -126,7 +130,7 @@ func NewScheduleResponse(s domain.MaintenanceSchedule, now time.Time) ScheduleRe
 // LogResponse é a representação pública de uma execução.
 type LogResponse struct {
 	ID                  uuid.UUID              `json:"id"`
-	Plant               PlantRef               `json:"plant"`
+	Plants              []PlantRef             `json:"plants"`
 	Type                TypeResponse           `json:"type"`
 	CreatedFromSchedule bool                   `json:"created_from_schedule"`
 	PerformedAt         datetime.LocalDateTime `json:"performed_at"`
@@ -136,17 +140,11 @@ type LogResponse struct {
 	UpdatedAt           time.Time              `json:"updated_at"`
 }
 
-// LogBatchResponse é o corpo retornado por POST /maintenance-logs/batch: as
-// execuções criadas, na ordem de plant_ids.
-type LogBatchResponse struct {
-	Data []LogResponse `json:"data"`
-}
-
 // NewLogResponse converte um domain.MaintenanceLog em LogResponse.
 func NewLogResponse(l domain.MaintenanceLog) LogResponse {
 	return LogResponse{
 		ID:                  l.ID,
-		Plant:               PlantRef{ID: l.PlantID, DisplayName: l.PlantName},
+		Plants:              NewPlantRefs(l.Plants),
 		Type:                TypeResponse{ID: l.TypeID, Name: l.TypeName},
 		CreatedFromSchedule: l.CreatedFromSchedule,
 		PerformedAt:         datetime.New(l.PerformedAt),

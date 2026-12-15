@@ -23,7 +23,7 @@ data class PlantRefResponse(
 @Serializable
 data class ScheduleResponse(
     val id: String,
-    val plant: PlantRefResponse,
+    val plants: List<PlantRefResponse>,
     val type: MaintenanceTypeResponse,
     @SerialName("due_at") val dueAt: String, // AAAA-MM-DD HH:mm:ss, no fuso da API
     val name: String? = null,
@@ -34,7 +34,7 @@ data class ScheduleResponse(
 @Serializable
 data class LogResponse(
     val id: String,
-    val plant: PlantRefResponse,
+    val plants: List<PlantRefResponse>,
     val type: MaintenanceTypeResponse,
     @SerialName("created_from_schedule") val createdFromSchedule: Boolean = false,
     @SerialName("performed_at") val performedAt: String, // AAAA-MM-DD HH:mm:ss, no fuso da API
@@ -44,17 +44,17 @@ data class LogResponse(
 
 @Serializable
 data class ScheduleRequest(
-    @SerialName("plant_id") val plantId: String,
+    @SerialName("plant_ids") val plantIds: List<String>,
     @SerialName("type_id") val typeId: String,
     @SerialName("due_at") val dueAt: String,
     val name: String? = null,
     val notes: String? = null,
 )
 
-/** Com [scheduleId], a API herda planta, tipo, nome e observações omitidos do agendamento, que é excluído. */
+/** Com [scheduleId], a API herda plantas, tipo, nome e observações omitidos do agendamento, que é excluído. */
 @Serializable
 data class CreateLogRequest(
-    @SerialName("plant_id") val plantId: String? = null,
+    @SerialName("plant_ids") val plantIds: List<String>? = null,
     @SerialName("type_id") val typeId: String? = null,
     @SerialName("schedule_id") val scheduleId: String? = null,
     @SerialName("performed_at") val performedAt: String,
@@ -63,22 +63,8 @@ data class CreateLogRequest(
 )
 
 @Serializable
-data class CreateLogBatchRequest(
-    @SerialName("plant_ids") val plantIds: List<String>,
-    @SerialName("type_id") val typeId: String,
-    @SerialName("performed_at") val performedAt: String,
-    val name: String? = null,
-    val notes: String? = null,
-)
-
-@Serializable
-data class LogBatchResponse(
-    val data: List<LogResponse>,
-)
-
-@Serializable
 data class UpdateLogRequest(
-    @SerialName("plant_id") val plantId: String,
+    @SerialName("plant_ids") val plantIds: List<String>,
     @SerialName("type_id") val typeId: String,
     @SerialName("performed_at") val performedAt: String,
     val name: String? = null,

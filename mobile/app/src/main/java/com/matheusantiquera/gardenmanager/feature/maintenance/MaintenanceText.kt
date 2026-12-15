@@ -12,6 +12,7 @@ import androidx.compose.ui.text.withStyle
 import com.matheusantiquera.gardenmanager.R
 import com.matheusantiquera.gardenmanager.core.designsystem.GardenTheme
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 
 /** Título do agendamento nas telas: o nome dado pelo usuário ou, sem nome, o tipo. */
@@ -19,6 +20,22 @@ val MaintenanceSchedule.title: String get() = name ?: typeName
 
 /** Título da execução nas telas: o nome dado pelo usuário ou, sem nome, o tipo. */
 val MaintenanceLog.title: String get() = name ?: typeName
+
+/** "Monstrinha", "Monstrinha e Jiboia" ou "Monstrinha +2": as plantas de uma manutenção numa linha curta. */
+@Composable
+fun plantsText(plants: List<MaintenancePlant>): String = when (plants.size) {
+    0 -> ""
+    1 -> plants[0].name
+    2 -> stringResource(R.string.maintenance_plants_two, plants[0].name, plants[1].name)
+    else -> stringResource(R.string.maintenance_plants_more, plants[0].name, plants.size - 1)
+}
+
+/** "com Jiboia +1": as outras plantas da manutenção, no detalhe da planta [plantId]; nulo se ela for a única. */
+@Composable
+fun otherPlantsText(plants: List<MaintenancePlant>, plantId: String): String? {
+    val others = plants.filterNot { it.id == plantId }
+    return if (others.isEmpty()) null else stringResource(R.string.maintenance_plants_with, plantsText(others))
+}
 
 /** "Venceu há 2 dias", "Amanhã, 08:00", "Sex, 03/10": o prazo como a Agenda o descreve. */
 @Composable

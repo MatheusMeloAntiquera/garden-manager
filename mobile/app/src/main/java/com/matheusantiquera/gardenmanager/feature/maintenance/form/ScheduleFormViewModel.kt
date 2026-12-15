@@ -31,11 +31,12 @@ import kotlinx.coroutines.launch
 data class ScheduleFormUiState(
     /** Editando um agendamento existente; falso ao criar um novo. */
     val isEditing: Boolean,
-    /** Carregando a planta, os tipos e, ao editar, o agendamento. */
+    /** Carregando os tipos e a planta de onde foi aberto ou, ao editar, o agendamento. */
     val isLoading: Boolean = true,
     val loadError: UiText? = null,
-    /** A planta é fixa: o formulário só mostra o nome. */
-    val plantName: String = "",
+    /** As plantas do agendamento: ao criar, começa com a planta de onde foi aberto; ao editar, com as dele. */
+    val plants: List<PickedPlant> = emptyList(),
+    val plantsError: UiText? = null,
     val types: List<MaintenanceType> = emptyList(),
     val typeId: String? = null,
     val date: LocalDate,
@@ -63,8 +64,10 @@ class ScheduleFormViewModel @Inject constructor(
     clock: Clock,
 ) : ViewModel() {
 
-    private val plantId: String = checkNotNull(savedStateHandle[ARG_PLANT_ID]) { "ScheduleFormRoute sem plantId" }
     private val scheduleId: String? = savedStateHandle[ARG_ID]
+
+    /** Agendamento novo aberto de uma planta: ela já vem marcada. Ao editar, valem as plantas do agendamento. */
+    private val plantId: String? = savedStateHandle.get<String>(ARG_PLANT_ID)?.takeIf { scheduleId == null }
 
     private val _uiState = MutableStateFlow(
         MaintenanceFormValidator.defaultDueAt(LocalDate.now(clock)).let {
@@ -76,6 +79,11 @@ class ScheduleFormViewModel @Inject constructor(
     private val _events = Channel<MaintenanceFormEvent>(Channel.BUFFERED)
     val events: Flow<MaintenanceFormEvent> = _events.receiveAsFlow()
 
+    /** "Adicionar plantas": a marcação da janela substitui as plantas escolhidas. A janela só lista plantas ativas. */
+    val picker = PlantPicker(plantRepository, viewModelScope) { picked ->
+        _uiState.update { it.copy(plants = picked, plantsError = null, error = null) }
+    }
+
     init {
         load()
     }
@@ -84,11 +92,11 @@ class ScheduleFormViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, loadError = null) }
         viewModelScope.launch {
             val types = async { maintenanceRepository.types() }
-            val plant = async { plantRepository.get(plantId) }
+            val plant = plantId?.let { id -> async { plantRepository.get(id) } }
             val schedule = scheduleId?.let { id -> async { maintenanceRepository.getSchedule(id) } }
 
             val typesResult = types.await()
-            val plantResult = plant.await()
+            val plantResult = plant?.await()
             val scheduleResult = schedule?.await()
 
             val failure = listOfNotNull(typesResult, plantResult, scheduleResult).filterIsInstance<ApiResult.Failure>().firstOrNull()
@@ -98,10 +106,14 @@ class ScheduleFormViewModel @Inject constructor(
             }
 
             val loadedSchedule = (scheduleResult as? ApiResult.Success)?.value
+            val loadedPlant = (plantResult as? ApiResult.Success)?.value
+            val initialPlants = loadedSchedule?.plants?.toPicked()
+                ?: listOfNotNull(loadedPlant?.let { PickedPlant(it.id, it.displayName) })
             _uiState.update { state ->
                 val loaded = state.copy(
                     isLoading = false,
-                    plantName = (plantResult as ApiResult.Success).value.displayName,
+                    // Uma recarga mantém a escolha já feita.
+                    plants = state.plants.ifEmpty { initialPlants },
                     types = (typesResult as ApiResult.Success).value,
                 )
                 if (loadedSchedule == null) {
@@ -117,6 +129,16 @@ class ScheduleFormViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onAddPlants() {
+        val current = _uiState.value
+        if (current.isSaving || current.isLoading) return
+        picker.open(current.plants)
+    }
+
+    fun onRemovePlant(plantId: String) = _uiState.update { state ->
+        if (state.isSaving) state else state.copy(plants = state.plants.filterNot { it.id == plantId }, error = null)
     }
 
     fun onTypeChange(typeId: String) = _uiState.update { it.copy(typeId = typeId, typeError = null, error = null) }
@@ -137,13 +159,15 @@ class ScheduleFormViewModel @Inject constructor(
         val typeError = if (typeId == null) UiText.Resource(R.string.validation_maintenance_type_required) else null
         val nameError = if (MaintenanceFormValidator.isNameTooLong(current.name)) UiText.Resource(R.string.validation_maintenance_name_too_long) else null
         val notesError = if (MaintenanceFormValidator.isNotesTooLong(current.notes)) UiText.Resource(R.string.validation_notes_too_long) else null
-        if (typeId == null || nameError != null || notesError != null) {
-            _uiState.update { it.copy(typeError = typeError, nameError = nameError, notesError = notesError) }
+        val plantIds = current.plants.map { it.id }
+        val plantsError = if (plantIds.isEmpty()) UiText.Resource(R.string.validation_maintenance_plants_required) else null
+        if (typeId == null || nameError != null || notesError != null || plantsError != null) {
+            _uiState.update { it.copy(typeError = typeError, nameError = nameError, notesError = notesError, plantsError = plantsError) }
             return
         }
 
         val input = ScheduleInput(
-            plantId = plantId,
+            plantIds = plantIds,
             typeId = typeId,
             dueAt = current.date.atTime(current.time),
             name = MaintenanceFormValidator.normalize(current.name),

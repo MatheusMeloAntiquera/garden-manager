@@ -191,8 +191,8 @@ private fun MainNavHost() {
                 ScheduleScreen(
                     result = entry.enumResult<MaintenanceResult>(MAINTENANCE_RESULT_KEY),
                     onResultShown = { entry.clearResult(MAINTENANCE_RESULT_KEY) },
-                    onComplete = { entry.ifResumed { navController.navigate(LogFormRoute(plantId = it.plantId, scheduleId = it.id)) } },
-                    onEditSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(plantId = it.plantId, id = it.id)) } },
+                    onComplete = { entry.ifResumed { navController.navigate(LogFormRoute(scheduleId = it.id)) } },
+                    onEditSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(id = it.id)) } },
                     onLogClick = { entry.ifResumed { navController.navigate(LogDetailRoute(id = it.id)) } },
                     onRegister = { entry.ifResumed { navController.navigate(LogFormRoute()) } },
                 )
@@ -236,8 +236,8 @@ private fun MainNavHost() {
                     onEdit = { entry.ifResumed { navController.navigate(PlantFormRoute(id = plantId)) } },
                     onRegister = { entry.ifResumed { navController.navigate(LogFormRoute(plantId = plantId)) } },
                     onSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(plantId = plantId)) } },
-                    onCompleteSchedule = { entry.ifResumed { navController.navigate(LogFormRoute(plantId = plantId, scheduleId = it.id)) } },
-                    onEditSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(plantId = plantId, id = it.id)) } },
+                    onCompleteSchedule = { entry.ifResumed { navController.navigate(LogFormRoute(scheduleId = it.id)) } },
+                    onEditSchedule = { entry.ifResumed { navController.navigate(ScheduleFormRoute(id = it.id)) } },
                     onOpenLog = { log, readOnly -> entry.ifResumed { navController.navigate(LogDetailRoute(id = log.id, readOnly = readOnly)) } },
                 )
             }
@@ -253,7 +253,7 @@ private fun MainNavHost() {
                     result = entry.enumResult<MaintenanceResult>(MAINTENANCE_RESULT_KEY),
                     onResultShown = { entry.clearResult(MAINTENANCE_RESULT_KEY) },
                     onBack = { entry.ifResumed { navController.popBackStack() } },
-                    onEdit = { log -> entry.ifResumed { navController.navigate(LogFormRoute(plantId = log.plantId, id = log.id)) } },
+                    onEdit = { log -> entry.ifResumed { navController.navigate(LogFormRoute(id = log.id)) } },
                     onDeleted = { result -> navController.finishMaintenanceForm(result) },
                     readOnly = route.readOnly,
                 )

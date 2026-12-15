@@ -196,7 +196,7 @@ Uma planta é um exemplar que o usuário tem. Ela pode apontar para uma espécie
 | GET | `/api/v1/plants` | Lista as plantas do usuário, ordenadas pelo nome de exibição |
 | GET | `/api/v1/plants/{id}` | Retorna uma planta |
 | PUT | `/api/v1/plants/{id}` | Substitui espécie, ambiente, apelido, observações e status |
-| DELETE | `/api/v1/plants/{id}` | Exclui a planta definitivamente (`204`), junto com as manutenções dela |
+| DELETE | `/api/v1/plants/{id}` | Exclui a planta definitivamente (`204`). Ela sai das manutenções; as que só tinham ela são excluídas |
 | GET | `/api/v1/plants/{id}/maintenance-schedules` | Lista os agendamentos de manutenção da planta (ver [Manutenções](#manutenções)) |
 | GET | `/api/v1/plants/{id}/maintenance-logs` | Lista as execuções de manutenção da planta (ver [Manutenções](#manutenções)) |
 
@@ -237,7 +237,7 @@ Ao registrar a execução de um agendamento (`schedule_id` no POST de execução
 
 Separar o planejado do realizado permite registrar execuções não planejadas, remarcar ou cancelar agendamentos sem mexer no histórico e, no futuro, ter agendamentos recorrentes.
 
-Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam os registros do próprio usuário; os de outro usuário respondem `404`. Excluir uma planta apaga as manutenções dela.
+Todas as rotas exigem `Authorization: Bearer <access_token>` e só enxergam os registros do próprio usuário; os de outro usuário respondem `404`. Excluir uma planta a tira dos agendamentos e execuções; os que só tinham ela são apagados.
 
 ### Formato das datas
 
@@ -255,6 +255,8 @@ Catálogo **somente leitura**, carregado pela migration `000009_seed_maintenance
 { "data": [ { "id": "…", "name": "Adubação" }, { "id": "…", "name": "Mudança de Ambiente" } ] }
 ```
 
+Agendamentos e execuções têm uma ou mais plantas (`plant_ids` na entrada e `plants` na resposta, ordenadas pelo nome de exibição). Um item com várias plantas é um registro só, editado e excluído inteiro, e aparece nas listagens de cada uma das plantas.
+
 ### Agendamentos
 
 | Método | Rota | Descrição |
@@ -262,12 +264,12 @@ Catálogo **somente leitura**, carregado pela migration `000009_seed_maintenance
 | POST | `/api/v1/maintenance-schedules` | Cria um agendamento (`201`) |
 | GET | `/api/v1/maintenance-schedules` | Lista os agendamentos do usuário, ordenados pelo prazo |
 | GET | `/api/v1/maintenance-schedules/{id}` | Retorna um agendamento |
-| PUT | `/api/v1/maintenance-schedules/{id}` | Substitui planta, tipo, prazo e observações |
+| PUT | `/api/v1/maintenance-schedules/{id}` | Substitui plantas, tipo, prazo, nome e observações |
 | DELETE | `/api/v1/maintenance-schedules/{id}` | Exclui (cancela) o agendamento (`204`) |
 
 | Campo | Regras |
 |---|---|
-| `plant_id` | obrigatório; precisa ser uma planta do próprio usuário e, ao criar, **ativa** (planta arquivada responde `422`) |
+| `plant_ids` | obrigatório; de 1 a 100 plantas do próprio usuário, sem repetir, todas **ativas** (planta arquivada responde `422`). No PUT, as arquivadas que já estavam no agendamento podem continuar |
 | `type_id` | obrigatório; precisa existir em `/maintenance-types` |
 | `due_at` | obrigatório; prazo para execução (`AAAA-MM-DD HH:mm:ss`) |
 | `name` | opcional, até 100 caracteres; em branco vira `null`. Serve para distinguir manutenções do mesmo tipo (ex.: "Adubação orgânica") |
@@ -277,51 +279,50 @@ Como o PUT substitui o recurso inteiro, omitir `name` ou `notes` nele os limpa.
 
 A resposta traz `status`, calculado na hora da consulta: `overdue` se o prazo já venceu, senão `pending`.
 
-Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `status` (`pending` ou `overdue`), `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `due_from` e `due_to` (intervalo do prazo, inclusive), `page` e `page_size`.
+Parâmetros de query da listagem (todos opcionais): `plant_id` (agendamentos que têm a planta), `type_id`, `status` (`pending` ou `overdue`), `plant_active` (`true` traz os que têm ao menos uma planta ativa, `false` os que têm ao menos uma arquivada; omitido traz todos), `due_from` e `due_to` (intervalo do prazo, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Adubação" }, "due_at": "2026-10-05 08:00:00", "name": null, "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plants": [ { "id": "…", "display_name": "Jiboia" }, { "id": "…", "display_name": "Samambaia da vovó" } ], "type": { "id": "…", "name": "Adubação" }, "due_at": "2026-10-05 08:00:00", "name": null, "notes": null, "status": "pending", "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Execuções
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/v1/maintenance-logs` | Registra uma execução (`201`); com `schedule_id`, exclui o agendamento |
-| POST | `/api/v1/maintenance-logs/batch` | Registra a mesma execução para várias plantas, uma por planta, tudo ou nada (`201` com `data`: as execuções criadas, na ordem de `plant_ids`) |
+| POST | `/api/v1/maintenance-logs` | Registra uma execução para uma ou mais plantas (`201`); com `schedule_id`, exclui o agendamento |
 | GET | `/api/v1/maintenance-logs` | Lista as execuções do usuário, da mais recente para a mais antiga |
 | GET | `/api/v1/maintenance-logs/{id}` | Retorna uma execução |
-| PUT | `/api/v1/maintenance-logs/{id}` | Substitui planta, tipo, data de execução, nome e observações |
+| PUT | `/api/v1/maintenance-logs/{id}` | Substitui plantas, tipo, data de execução, nome e observações |
 | DELETE | `/api/v1/maintenance-logs/{id}` | Exclui a execução (`204`) |
 
 | Campo | Regras |
 |---|---|
 | `schedule_id` | opcional, só no POST; agendamento do próprio usuário que está sendo executado (é excluído) |
-| `plant_id` | obrigatório sem `schedule_id`; com ele, pode ser omitido (é herdado do agendamento) ou precisa ser igual ao dele |
-| `type_id` | mesma regra de `plant_id` |
+| `plant_ids` | de 1 a 100 plantas do próprio usuário, sem repetir, todas **ativas**; no PUT, as arquivadas que já estavam na execução podem continuar. Obrigatório sem `schedule_id`; com ele, omitido herda as plantas do agendamento, e informado pode tirar ou incluir plantas |
+| `type_id` | obrigatório sem `schedule_id`; com ele, omitido herda o tipo do agendamento |
 | `performed_at` | obrigatório; data da execução (`AAAA-MM-DD HH:mm:ss`), não pode estar no futuro |
 | `name` | opcional, até 100 caracteres; em branco vira `null`. Com `schedule_id` e sem `name`, herda o nome do agendamento |
 | `notes` | opcional, até 2000 caracteres; em branco vira `null`. Com `schedule_id` e sem `notes`, herda as observações do agendamento |
 
 A resposta traz `created_from_schedule` (**criado por agendamento**), definido pela API: `true` quando a execução foi criada com `schedule_id`. Ele só é definido na criação: o PUT não aceita `schedule_id` e mantém o valor.
 
-O registro da execução e a exclusão do agendamento acontecem numa única transação. Informar um agendamento que já foi executado (e, portanto, excluído) responde `422`.
+O registro da execução e a exclusão do agendamento acontecem numa única transação; o agendamento sai inteiro, mesmo que a execução tenha outras plantas ou outro tipo. Informar um agendamento que já foi executado (e, portanto, excluído) responde `422`.
 
-Erros específicos (`422`): planta, tipo ou agendamento inexistentes (ou de outro usuário), planta/tipo diferentes dos do agendamento, planta arquivada (ao criar um agendamento ou uma execução, inclusive concluindo um agendamento) ou `performed_at` no futuro.
+A gravação de agendamentos e execuções é tudo ou nada: basta uma planta inexistente, de outro usuário ou arquivada para responder `422` sem gravar nada.
 
-**Várias plantas** (`POST /maintenance-logs/batch`): o corpo troca `plant_id` por `plant_ids` (de 1 a 100 plantas do próprio usuário, ativas e sem repetir) e não aceita `schedule_id`; `type_id`, `performed_at`, `name` e `notes` seguem as regras acima e valem para todas. Cada planta ganha a sua execução, editável e excluível sozinha, com `created_from_schedule: false`. A gravação é tudo ou nada, numa transação: basta uma planta inexistente, de outro usuário ou arquivada para responder `422` sem gravar nada.
+Erros específicos (`422`): planta, tipo ou agendamento inexistentes (ou de outro usuário), planta arquivada (ao criar um agendamento ou uma execução, inclusive concluindo um agendamento, ou ao incluí-la na edição) ou `performed_at` no futuro.
 
 Planta arquivada não recebe agendamentos nem execuções novas, mas o que ela já tinha continua podendo ser listado, editado e excluído.
 
-Parâmetros de query da listagem (todos opcionais): `plant_id`, `type_id`, `plant_active` (`true` só de plantas ativas, `false` só de arquivadas; omitido traz as duas), `performed_from` e `performed_to` (intervalo da execução, inclusive), `page` e `page_size`.
+Parâmetros de query da listagem (todos opcionais): `plant_id` (execuções que têm a planta), `type_id`, `plant_active` (`true` traz as que têm ao menos uma planta ativa, `false` as que têm ao menos uma arquivada; omitido traz todas), `performed_from` e `performed_to` (intervalo da execução, inclusive), `page` e `page_size`.
 
 ```json
-{ "data": [ { "id": "…", "plant": { "id": "…", "display_name": "Samambaia da vovó" }, "type": { "id": "…", "name": "Poda" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "name": null, "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
+{ "data": [ { "id": "…", "plants": [ { "id": "…", "display_name": "Samambaia da vovó" } ], "type": { "id": "…", "name": "Poda" }, "created_from_schedule": true, "performed_at": "2026-10-05 08:30:00", "name": null, "notes": null, "created_at": "…", "updated_at": "…" } ], "page": 1, "page_size": 20, "total": 1 }
 ```
 
 ### Manutenções de uma planta
 
-`GET /api/v1/plants/{id}/maintenance-schedules` e `GET /api/v1/plants/{id}/maintenance-logs` aceitam os mesmos parâmetros das listagens acima (o `plant_id` é o da rota) e respondem `404` se a planta não existir ou for de outro usuário.
+`GET /api/v1/plants/{id}/maintenance-schedules` e `GET /api/v1/plants/{id}/maintenance-logs` aceitam os mesmos parâmetros das listagens acima (o `plant_id` é o da rota) e trazem os itens que têm a planta, inclusive os que têm outras plantas junto. Respondem `404` se a planta não existir ou for de outro usuário.
 
 ## Regas
 
@@ -433,34 +434,31 @@ curl -X DELETE http://localhost:8080/api/v1/plants/<id>   -H "Authorization: Bea
 curl http://localhost:8080/api/v1/maintenance-types   -H "Authorization: Bearer <access_token>"
 
 # Agendar uma manutenção
-curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-05 08:00:00","name":"Adubação orgânica","notes":"Adubo líquido diluído"}'
+curl -X POST http://localhost:8080/api/v1/maintenance-schedules   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>","<outra_plant_id>"],"type_id":"<type_id>","due_at":"2026-10-05 08:00:00","name":"Adubação orgânica","notes":"Adubo líquido diluído"}'
 
 # Listar agendamentos atrasados
 curl "http://localhost:8080/api/v1/maintenance-schedules?status=overdue"   -H "Authorization: Bearer <access_token>"
 
-# Listar só os agendamentos de plantas ativas (é o que a aba Agenda do app usa)
+# Listar só os agendamentos com alguma planta ativa (é o que a aba Manutenções do app usa)
 curl "http://localhost:8080/api/v1/maintenance-schedules?plant_active=true"   -H "Authorization: Bearer <access_token>"
 
 # Editar agendamento
-curl -X PUT http://localhost:8080/api/v1/maintenance-schedules/<id>   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","due_at":"2026-10-06 08:00:00"}'
+curl -X PUT http://localhost:8080/api/v1/maintenance-schedules/<id>   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>"],"type_id":"<type_id>","due_at":"2026-10-06 08:00:00"}'
 
 # Excluir agendamento
 curl -X DELETE http://localhost:8080/api/v1/maintenance-schedules/<id>   -H "Authorization: Bearer <access_token>"
 
-# Executar um agendamento (planta e tipo herdados dele; o agendamento é excluído)
+# Executar um agendamento (plantas e tipo herdados dele; o agendamento é excluído)
 curl -X POST http://localhost:8080/api/v1/maintenance-logs   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"schedule_id":"<schedule_id>","performed_at":"2026-10-05 08:30:00"}'
 
-# Registrar uma execução sem agendamento
-curl -X POST http://localhost:8080/api/v1/maintenance-logs   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","performed_at":"2026-10-01 18:00:00","notes":"Poda das folhas secas"}'
-
-# Registrar a mesma manutenção para várias plantas
-curl -X POST http://localhost:8080/api/v1/maintenance-logs/batch   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>","<outra_plant_id>"],"type_id":"<type_id>","performed_at":"2026-10-01 18:00:00","name":"Adubação orgânica"}'
+# Registrar uma execução sem agendamento, para duas plantas
+curl -X POST http://localhost:8080/api/v1/maintenance-logs   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>","<outra_plant_id>"],"type_id":"<type_id>","performed_at":"2026-10-01 18:00:00","name":"Adubação orgânica","notes":"Húmus de minhoca"}'
 
 # Listar execuções de outubro
 curl "http://localhost:8080/api/v1/maintenance-logs?performed_from=2026-10-01%2000:00:00&performed_to=2026-10-31%2023:59:59"   -H "Authorization: Bearer <access_token>"
 
 # Editar execução
-curl -X PUT http://localhost:8080/api/v1/maintenance-logs/<id>   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_id":"<plant_id>","type_id":"<type_id>","performed_at":"2026-10-05 09:00:00","notes":"Atrasou um pouco"}'
+curl -X PUT http://localhost:8080/api/v1/maintenance-logs/<id>   -H "Authorization: Bearer <access_token>"   -H "Content-Type: application/json"   -d '{"plant_ids":["<plant_id>"],"type_id":"<type_id>","performed_at":"2026-10-05 09:00:00","notes":"Atrasou um pouco"}'
 
 # Excluir execução
 curl -X DELETE http://localhost:8080/api/v1/maintenance-logs/<id>   -H "Authorization: Bearer <access_token>"

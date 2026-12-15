@@ -7,11 +7,13 @@ import com.matheusantiquera.gardenmanager.core.network.ApiError
 import com.matheusantiquera.gardenmanager.core.network.ApiResult
 import com.matheusantiquera.gardenmanager.core.ui.MIN_PROGRESS_MILLIS
 import com.matheusantiquera.gardenmanager.core.ui.UiText
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceType
 import com.matheusantiquera.gardenmanager.data.maintenance.ScheduleInput
 import com.matheusantiquera.gardenmanager.data.plant.Plant
+import com.matheusantiquera.gardenmanager.data.plant.PlantPage
 import com.matheusantiquera.gardenmanager.data.plant.PlantRepository
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 import io.mockk.coEvery
@@ -49,7 +51,8 @@ class ScheduleFormViewModelTest {
     private val adubacao = MaintenanceType("t1", "Adubação")
     private val poda = MaintenanceType("t2", "Poda")
     private val schedule = MaintenanceSchedule(
-        "m1", "p1", "Monstrinha", "t2", "Poda", LocalDateTime.of(2026, 10, 12, 17, 30), overdue = false,
+        "m1", listOf(MaintenancePlant("p1", "Monstrinha"), MaintenancePlant("p2", "Alecrim")), "t2", "Poda",
+        LocalDateTime.of(2026, 10, 12, 17, 30), overdue = false,
         name = "Poda de limpeza", notes = "Tesoura limpa",
     )
 
@@ -75,7 +78,7 @@ class ScheduleFormViewModelTest {
 
         assertFalse(state.isEditing)
         assertFalse(state.isLoading)
-        assertEquals("Monstrinha", state.plantName)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha")), state.plants)
         assertEquals(listOf(adubacao, poda), state.types)
         assertNull(state.typeId)
         assertEquals(LocalDate.of(2026, 10, 8), state.date)
@@ -83,10 +86,12 @@ class ScheduleFormViewModelTest {
     }
 
     @Test
-    fun `edicao carrega tipo, prazo, nome e observacoes do agendamento`() {
+    fun `edicao carrega plantas, tipo, prazo, nome e observacoes do agendamento`() {
         val state = viewModel(ScheduleFormViewModel.ARG_ID to "m1").uiState.value
 
         assertTrue(state.isEditing)
+        assertEquals(listOf(PickedPlant("p1", "Monstrinha"), PickedPlant("p2", "Alecrim")), state.plants)
+        coVerify(exactly = 0) { plantRepository.get(any()) }
         assertEquals("t2", state.typeId)
         assertEquals(LocalDate.of(2026, 10, 12), state.date)
         assertEquals(LocalTime.of(17, 30), state.time)
@@ -167,7 +172,7 @@ class ScheduleFormViewModelTest {
         }
 
         coVerify {
-            maintenanceRepository.createSchedule(ScheduleInput("p1", "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Adubação orgânica", "Adubo diluído"))
+            maintenanceRepository.createSchedule(ScheduleInput(listOf("p1"), "t1", LocalDateTime.of(2026, 10, 10, 9, 15), "Adubação orgânica", "Adubo diluído"))
         }
     }
 
@@ -181,7 +186,7 @@ class ScheduleFormViewModelTest {
             assertEquals(MaintenanceFormEvent.Done(MaintenanceResult.ScheduleUpdated), awaitItem())
         }
 
-        coVerify { maintenanceRepository.updateSchedule("m1", ScheduleInput("p1", "t2", LocalDateTime.of(2026, 10, 12, 17, 30), "Poda de limpeza", "Tesoura limpa")) }
+        coVerify { maintenanceRepository.updateSchedule("m1", ScheduleInput(listOf("p1", "p2"), "t2", LocalDateTime.of(2026, 10, 12, 17, 30), "Poda de limpeza", "Tesoura limpa")) }
     }
 
     @Test
@@ -209,5 +214,47 @@ class ScheduleFormViewModelTest {
 
         assertEquals(UiText.Dynamic("planta informada não encontrada"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun `aberto pela aba, comeca sem plantas e exige ao menos uma`() {
+        val viewModel = ScheduleFormViewModel(SavedStateHandle(), plantRepository, maintenanceRepository, clock)
+        assertTrue(viewModel.uiState.value.plants.isEmpty())
+        viewModel.onTypeChange("t1")
+
+        viewModel.onSave()
+
+        assertEquals(UiText.Resource(R.string.validation_maintenance_plants_required), viewModel.uiState.value.plantsError)
+        coVerify(exactly = 0) { maintenanceRepository.createSchedule(any()) }
+    }
+
+    @Test
+    fun `a escolha da janela substitui as plantas do agendamento`() = runTest {
+        val alecrim = Plant("p2", "Alecrim", "Alecrim", null, true, null, null)
+        coEvery { plantRepository.list("", null, true, 1) } returns ApiResult.Success(PlantPage(listOf(plant, alecrim), page = 1, total = 2))
+        coEvery { maintenanceRepository.createSchedule(any()) } returns ApiResult.Success(schedule)
+        val viewModel = viewModel()
+        viewModel.onTypeChange("t1")
+
+        viewModel.onAddPlants()
+        testScheduler.advanceUntilIdle()
+        viewModel.picker.onToggle(PickedPlant("p2", "Alecrim"))
+        viewModel.picker.confirm()
+        viewModel.onSave()
+        advanceTimeBy(MIN_PROGRESS_MILLIS + 1)
+
+        coVerify { maintenanceRepository.createSchedule(match { it.plantIds == listOf("p1", "p2") }) }
+    }
+
+    @Test
+    fun `remover uma planta ao editar tira ela do envio`() = runTest {
+        coEvery { maintenanceRepository.updateSchedule("m1", any()) } returns ApiResult.Success(schedule)
+        val viewModel = viewModel(ScheduleFormViewModel.ARG_ID to "m1")
+
+        viewModel.onRemovePlant("p1")
+        viewModel.onSave()
+        advanceTimeBy(MIN_PROGRESS_MILLIS + 1)
+
+        coVerify { maintenanceRepository.updateSchedule("m1", match { it.plantIds == listOf("p2") }) }
     }
 }

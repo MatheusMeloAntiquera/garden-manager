@@ -41,7 +41,6 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, tokens token.Manager) {
 	mux.Handle("DELETE /api/v1/maintenance-schedules/{id}", requireAuth(http.HandlerFunc(h.deleteSchedule)))
 
 	mux.Handle("POST /api/v1/maintenance-logs", requireAuth(http.HandlerFunc(h.createLog)))
-	mux.Handle("POST /api/v1/maintenance-logs/batch", requireAuth(http.HandlerFunc(h.createLogBatch)))
 	mux.Handle("GET /api/v1/maintenance-logs", requireAuth(http.HandlerFunc(h.listLogs)))
 	mux.Handle("GET /api/v1/maintenance-logs/{id}", requireAuth(http.HandlerFunc(h.getLog)))
 	mux.Handle("PUT /api/v1/maintenance-logs/{id}", requireAuth(http.HandlerFunc(h.updateLog)))
@@ -190,26 +189,6 @@ func (h *Handler) createLog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.JSON(w, http.StatusCreated, log)
-}
-
-func (h *Handler) createLogBatch(w http.ResponseWriter, r *http.Request) {
-	userID, ok := authenticatedUser(w, r)
-	if !ok {
-		return
-	}
-
-	var input CreateLogBatchInput
-	if !decodeBody(w, r, &input) {
-		return
-	}
-
-	logs, err := h.service.CreateLogBatch(r.Context(), userID, input)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-
-	httpx.JSON(w, http.StatusCreated, logs)
 }
 
 func (h *Handler) listLogs(w http.ResponseWriter, r *http.Request) {
@@ -469,7 +448,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrScheduleNotFound), errors.Is(err, ErrLogNotFound), errors.Is(err, plant.ErrPlantNotFound):
 		httpx.WriteError(w, http.StatusNotFound, err.Error(), nil)
 	case errors.Is(err, ErrInvalidPlant), errors.Is(err, ErrArchivedPlant), errors.Is(err, ErrInvalidType), errors.Is(err, ErrInvalidSchedule),
-		errors.Is(err, ErrScheduleMismatch), errors.Is(err, ErrPerformedAtInFuture):
+		errors.Is(err, ErrPerformedAtInFuture):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error(), nil)
 	default:
 		httpx.WriteError(w, http.StatusInternalServerError, "erro interno", nil)

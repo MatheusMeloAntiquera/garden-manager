@@ -7,6 +7,7 @@ import com.matheusantiquera.gardenmanager.core.ui.MIN_PROGRESS_MILLIS
 import com.matheusantiquera.gardenmanager.core.ui.UiText
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePage
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceRepository
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceSchedule
 import io.mockk.coEvery
@@ -32,9 +33,9 @@ class ScheduleViewModelTest {
     private val repository = mockk<MaintenanceRepository>()
 
     private fun schedule(id: String) =
-        MaintenanceSchedule(id, "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
+        MaintenanceSchedule(id, listOf(MaintenancePlant("p1", "Monstrinha")), "t1", "Adubação", LocalDateTime.of(2026, 10, 8, 8, 0), overdue = false)
 
-    private fun log(id: String) = MaintenanceLog(id, "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
+    private fun log(id: String) = MaintenanceLog(id, listOf(MaintenancePlant("p1", "Monstrinha")), "t1", "Adubação", LocalDateTime.of(2026, 10, 7, 8, 0))
 
     @Before
     fun setUp() {

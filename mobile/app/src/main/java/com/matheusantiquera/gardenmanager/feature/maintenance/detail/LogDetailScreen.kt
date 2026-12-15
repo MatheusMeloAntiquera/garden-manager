@@ -44,6 +44,7 @@ import com.matheusantiquera.gardenmanager.core.designsystem.PrimaryButton
 import com.matheusantiquera.gardenmanager.core.ui.ShowOneShotMessage
 import com.matheusantiquera.gardenmanager.core.ui.asString
 import com.matheusantiquera.gardenmanager.data.maintenance.MaintenanceLog
+import com.matheusantiquera.gardenmanager.data.maintenance.MaintenancePlant
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceActionsHost
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceResult
 import com.matheusantiquera.gardenmanager.feature.maintenance.MaintenanceTypeIcon
@@ -53,7 +54,7 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.title
 import java.time.LocalDateTime
 
 /**
- * Detalhe de uma execução, para ler. [result] é o que o formulário de edição deixou ao voltar; a tela
+ * Detalhe de uma execução, com todas as plantas dela, para ler. [result] é o que o formulário de edição deixou ao voltar; a tela
  * mostra a mensagem e chama [onResultShown] para limpá-lo. Com [readOnly] (execução de planta arquivada),
  * não há Editar nem Excluir. Depois de excluir, chama [onDeleted] com o resultado e a tela fecha.
  */
@@ -168,7 +169,11 @@ private fun Details(log: MaintenanceLog, readOnly: Boolean, onEdit: () -> Unit, 
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                InfoRow(label = stringResource(R.string.log_detail_plant), value = log.plantName)
+                // Todas as plantas, uma por linha.
+                InfoRow(
+                    label = stringResource(if (log.plants.size > 1) R.string.log_detail_plants else R.string.log_detail_plant),
+                    value = log.plants.joinToString(separator = "\n") { it.name },
+                )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 InfoRow(label = stringResource(R.string.log_detail_performed_at), value = formatPerformedAt(log.performedAt))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -250,7 +255,8 @@ private fun LogDetailPreview() {
         LogDetailContent(
             state = LogDetailUiState.Loaded(
                 MaintenanceLog(
-                    "l1", "p1", "Monstrinha", "t1", "Adubação", LocalDateTime.of(2026, 9, 22, 8, 40),
+                    "l1", listOf(MaintenancePlant("p1", "Monstrinha"), MaintenancePlant("p2", "Jiboia")), "t1", "Adubação",
+                    LocalDateTime.of(2026, 9, 22, 8, 40),
                     fromSchedule = true, notes = "Adubo líquido diluído, folhas limpas.",
                 ),
             ),

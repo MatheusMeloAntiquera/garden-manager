@@ -546,12 +546,12 @@
       "_type": "request",
       "parentId": "fld_maintenances",
       "name": "Create Maintenance Schedule",
-      "description": "Agenda uma manutenção. plant_id, type_id e due_at são obrigatórios.\n\nO after-response script grava o id criado na variável maintenance_schedule_id.",
+      "description": "Agenda uma manutenção para uma ou mais plantas. plant_ids (1 a 100, sem repetidas, plantas ativas do usuário), type_id e due_at são obrigatórios. A resposta traz plants, ordenadas pelo nome.\n\nO after-response script grava o id criado na variável maintenance_schedule_id.",
       "method": "POST",
       "url": "{{ _.base_url }}/api/v1/maintenance-schedules",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Adubo líquido diluído\"\n}"
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-05 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Adubo líquido diluído\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -634,7 +634,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-schedules/{{ _.maintenance_schedule_id }}",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-06 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Remarcado\"\n}"
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"due_at\": \"2026-10-06 08:00:00\",\n  \"name\": \"Adubação orgânica\",\n  \"notes\": \"Remarcado\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -679,7 +679,7 @@
       "_type": "request",
       "parentId": "fld_maintenances",
       "name": "Create Maintenance Log (from schedule)",
-      "description": "Registra a execução de um agendamento, que é excluído. plant_id, type_id, name e notes omitidos são herdados dele; created_from_schedule volta true. Repetir com o mesmo agendamento responde 422, pois ele não existe mais.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
+      "description": "Registra a execução de um agendamento, que é excluído. plant_ids, type_id, name e notes omitidos são herdados dele (plant_ids informado pode tirar ou incluir plantas); created_from_schedule volta true. Repetir com o mesmo agendamento responde 422, pois ele não existe mais.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
       "method": "POST",
       "url": "{{ _.base_url }}/api/v1/maintenance-logs",
       "body": {
@@ -707,12 +707,12 @@
       "_type": "request",
       "parentId": "fld_maintenances",
       "name": "Create Maintenance Log",
-      "description": "Registra uma execução sem agendamento. performed_at não pode estar no futuro.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
+      "description": "Registra uma execução sem agendamento, para uma ou mais plantas (plant_ids: 1 a 100, sem repetidas, plantas ativas do usuário). performed_at não pode estar no futuro.\n\nO after-response script grava o id criado na variável maintenance_log_id.",
       "method": "POST",
       "url": "{{ _.base_url }}/api/v1/maintenance-logs",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Poda das folhas secas\"\n}"
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Poda das folhas secas\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },
@@ -722,33 +722,6 @@
       "authentication": {},
       "afterResponseScript": "if (insomnia.response.code === 201) {\n  const body = insomnia.response.json();\n  insomnia.environment.set('maintenance_log_id', body.id);\n  console.log('maintenance_log_id salvo no environment.');\n} else {\n  console.log('Criação falhou. Status:', insomnia.response.code);\n}",
       "metaSortKey": 8,
-      "isPrivate": false,
-      "settingStoreCookies": true,
-      "settingSendCookies": true,
-      "settingDisableRenderRequestBody": false,
-      "settingEncodeUrl": true,
-      "settingRebuildPath": true,
-      "settingFollowRedirects": "global"
-    },
-    {
-      "_id": "req_maintenance_logs_create_batch",
-      "_type": "request",
-      "parentId": "fld_maintenances",
-      "name": "Create Maintenance Logs (batch)",
-      "description": "Registra a mesma execução para várias plantas, uma por planta, tudo ou nada. plant_ids (1 a 100, sem repetidos, plantas ativas do usuário), type_id e performed_at são obrigatórios; performed_at não pode estar no futuro. Responde 201 com as execuções criadas em data, na ordem de plant_ids.",
-      "method": "POST",
-      "url": "{{ _.base_url }}/api/v1/maintenance-logs/batch",
-      "body": {
-        "mimeType": "application/json",
-        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 18:00:00\",\n  \"name\": \"Adubação orgânica\"\n}"
-      },
-      "headers": [
-        { "name": "Content-Type", "value": "application/json" },
-        { "name": "Authorization", "value": "Bearer {{ _.access_token }}" }
-      ],
-      "parameters": [],
-      "authentication": {},
-      "metaSortKey": 8.5,
       "isPrivate": false,
       "settingStoreCookies": true,
       "settingSendCookies": true,
@@ -821,7 +794,7 @@
       "url": "{{ _.base_url }}/api/v1/maintenance-logs/{{ _.maintenance_log_id }}",
       "body": {
         "mimeType": "application/json",
-        "text": "{\n  \"plant_id\": \"{{ _.plant_id }}\",\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 09:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Atrasou um pouco\"\n}"
+        "text": "{\n  \"plant_ids\": [\"{{ _.plant_id }}\"],\n  \"type_id\": \"{{ _.maintenance_type_id }}\",\n  \"performed_at\": \"2026-10-01 09:00:00\",\n  \"name\": \"Poda de limpeza\",\n  \"notes\": \"Atrasou um pouco\"\n}"
       },
       "headers": [
         { "name": "Content-Type", "value": "application/json" },

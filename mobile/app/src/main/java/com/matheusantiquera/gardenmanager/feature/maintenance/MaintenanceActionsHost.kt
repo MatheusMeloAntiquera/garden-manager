@@ -76,12 +76,17 @@ fun MaintenanceActionsHost(
     }
 }
 
+/** Com várias plantas, a mensagem deixa claro que a exclusão vale para todas. */
 @Composable
 private fun deleteMessage(target: MaintenanceTarget, isSchedule: Boolean): AnnotatedString {
-    val html = stringResource(
-        if (isSchedule) R.string.maintenance_schedule_delete_message else R.string.maintenance_log_delete_message,
-        "${target.title} · ${target.plantName}".escapeHtml(),
-    )
+    val severalPlants = target.plants.size > 1
+    val message = when {
+        isSchedule && severalPlants -> R.string.maintenance_schedule_delete_message_plants
+        isSchedule -> R.string.maintenance_schedule_delete_message
+        severalPlants -> R.string.maintenance_log_delete_message_plants
+        else -> R.string.maintenance_log_delete_message
+    }
+    val html = stringResource(message, "${target.title} · ${plantsText(target.plants)}".escapeHtml())
     return AnnotatedString.fromHtml(html)
 }
 
@@ -107,7 +112,7 @@ private fun ActionSheet(
                 MaintenanceTypeIcon(typeName = schedule.typeName, size = 44.dp, iconSize = 22.dp, corner = 14.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${schedule.title} · ${schedule.plantName}",
+                        text = "${schedule.title} · ${plantsText(schedule.plants)}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

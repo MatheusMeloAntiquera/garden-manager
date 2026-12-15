@@ -56,6 +56,7 @@ import com.matheusantiquera.gardenmanager.feature.maintenance.ShowMaintenanceRes
 import com.matheusantiquera.gardenmanager.feature.maintenance.agendaDue
 import com.matheusantiquera.gardenmanager.feature.maintenance.agendaDueColor
 import com.matheusantiquera.gardenmanager.feature.maintenance.logDateLine
+import com.matheusantiquera.gardenmanager.feature.maintenance.plantsText
 import com.matheusantiquera.gardenmanager.feature.maintenance.scheduleDueLine
 import com.matheusantiquera.gardenmanager.feature.maintenance.title
 
@@ -343,7 +344,7 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
                 MaintenanceTypeIcon(typeName = schedule.typeName)
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "${schedule.title} · ${schedule.plantName}",
+                        text = "${schedule.title} · ${plantsText(schedule.plants)}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -361,7 +362,7 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
                 IconButton(onClick = onComplete) {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
-                        contentDescription = stringResource(R.string.schedule_complete, schedule.title, schedule.plantName),
+                        contentDescription = stringResource(R.string.schedule_complete, schedule.title, plantsText(schedule.plants)),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -371,7 +372,7 @@ private fun ScheduleRow(schedule: MaintenanceSchedule, onClick: () -> Unit, onCo
     }
 }
 
-/** Execução do histórico: "Nome ou tipo · Planta" e a data (com o tipo na frente quando há nome); o toque abre as ações. */
+/** Execução do histórico: "Nome ou tipo · Plantas" (uma linha só para todas as plantas) e a data (com o tipo na frente quando há nome); o toque abre as ações. */
 @Composable
 private fun LogRow(log: MaintenanceLog, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -389,7 +390,7 @@ private fun LogRow(log: MaintenanceLog, onClick: () -> Unit, modifier: Modifier 
             MaintenanceTypeIcon(typeName = log.typeName)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "${log.title} · ${log.plantName}",
+                    text = "${log.title} · ${plantsText(log.plants)}",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

@@ -401,8 +401,9 @@ private fun NicknameOrSpeciesHint(isError: Boolean) {
 }
 
 /**
- * Texto do diálogo de exclusão: "“X” será excluída junto com **2 agendamentos e 3 registros do
- * histórico**." O `<b>` vai escapado nas strings e é interpretado por [AnnotatedString.fromHtml].
+ * Texto do diálogo de exclusão: "“X” será excluída e sairá de **2 agendamentos e 3 registros do histórico**.
+ * Os que só têm esta planta são apagados junto." Os totais contam as manutenções em que a planta está,
+ * sozinha ou com outras. O `<b>` vai escapado nas strings e é interpretado por [AnnotatedString.fromHtml].
  */
 @Composable
 private fun deleteMessage(name: String, scheduleTotal: Int, logTotal: Int): AnnotatedString {
