@@ -37,12 +37,15 @@ const (
 	// viewColumns são as colunas de EnvironmentView, lidas por
 	// scanEnvironmentView. As contagens consideram só plantas ativas e exigem
 	// que a tabela tenha o nome environments. "Vencido" segue o mesmo critério
-	// do status overdue dos agendamentos: due_at antes de agora.
+	// do status overdue dos agendamentos: due_at antes de agora. Um agendamento
+	// com várias plantas do ambiente conta uma vez só.
 	viewColumns = environmentColumns + `,
 		(SELECT count(*) FROM plants WHERE plants.environment_id = environments.id AND plants.active),
 		(SELECT count(*) FROM maintenance_schedules s
-			JOIN plants sp ON sp.id = s.plant_id
-			WHERE sp.environment_id = environments.id AND sp.active AND s.due_at < now())`
+			WHERE s.due_at < now() AND EXISTS (
+				SELECT 1 FROM maintenance_schedule_plants msp
+				JOIN plants sp ON sp.id = msp.plant_id
+				WHERE msp.schedule_id = s.id AND sp.environment_id = environments.id AND sp.active))`
 )
 
 type postgresRepository struct {
