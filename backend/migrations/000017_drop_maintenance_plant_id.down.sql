@@ -1,5 +1,6 @@
--- Recria plant_id com a primeira planta de cada item; a down da 000016 (se
--- ainda existir) transforma as demais plantas em cópias do item.
+-- Recria plant_id com a primeira planta de cada item; as demais plantas do
+-- item ficam só nas tabelas de ligação (a 000016, que as desagregava, foi
+-- apagada).
 ALTER TABLE maintenance_schedules ADD COLUMN plant_id UUID NULL REFERENCES plants(id) ON DELETE CASCADE;
 UPDATE maintenance_schedules s
 SET plant_id = (SELECT min(sp.plant_id::text)::uuid FROM maintenance_schedule_plants sp WHERE sp.schedule_id = s.id);
